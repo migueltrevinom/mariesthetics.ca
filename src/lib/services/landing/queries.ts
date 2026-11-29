@@ -1,6 +1,7 @@
 import { connectDb } from "@/lib/db/connect";
 import { BlogPost, Service, ServiceImage } from "@/lib/db/models";
 import type { LandingDefinition, LandingMatch } from "./types";
+import { excludePrunedPosts } from "@/lib/blog/prune";
 import { blogPostPath } from "@/lib/blog/slug";
 import { previewServicesForLanding, SERVICE_LANDING_DEV_PREVIEW } from "./previewServices";
 import { isHydraFacial } from "./hydraMatch";
@@ -107,21 +108,28 @@ export async function loadRelatedBlogPosts(
   } catch {
     return [];
   }
+  // Punjabi blog posts are all pruned. Service pages in Punjabi link the English keepers.
+  const languageQuery = language === "pa" ? "en" : language;
   const posts = await BlogPost.find({
     status: "published",
     serviceIds: { $in: serviceIds },
-    language,
+    language: languageQuery,
   })
     .sort({ publishedAt: -1 })
-    .limit(limit)
-    .select("title slug excerpt")
+    .limit(40)
+    .select("title slug excerpt language")
     .lean();
 
-  return posts.map((p) => ({
-    title: String(p.title),
-    slug: String(p.slug),
-    excerpt: String(p.excerpt ?? ""),
-  }));
+  return excludePrunedPosts(
+    posts.map((p) => ({
+      title: String(p.title),
+      slug: String(p.slug),
+      excerpt: String(p.excerpt ?? ""),
+      language: String(p.language ?? languageQuery),
+    }))
+  )
+    .slice(0, limit)
+    .map(({ title, slug, excerpt }) => ({ title, slug, excerpt }));
 }
 
 export function primaryLandingImage(

@@ -29,6 +29,9 @@ import { ALL_LASH_GUIDE_LABEL, WEST_LASH_PRICE_LEAD } from "@/lib/services/landi
 import { WEST_LASH_LINK_LABEL } from "@/lib/services/landing/quickLabels";
 import { pickVolumePair } from "@/lib/services/landing/volumeMatch";
 import { VOLUME_COST_POST, VOLUME_FEATURED_POSTS, VOLUME_PARKA_POST, resolvePublishedVolumePosts, volumePostPath } from "@/lib/services/landing/volumePosts";
+import { getStrength } from "@/lib/services/landing/strength";
+import { isPrunedBlog } from "@/lib/blog/prune";
+import { isHydraFacial } from "@/lib/services/landing/hydraMatch";
 import { AUTHORS, DEFAULT_BLOG_AUTHOR, personJsonLd } from "@/lib/blog/authors";
 import { formatCad } from "@/lib/money";
 import {
@@ -180,7 +183,11 @@ export default async function ServiceLandingPage({ params }: PageProps) {
     const compare = compareLine
       ? { ...compareLine, href: volumePostPath(VOLUME_COST_POST[locale] || VOLUME_COST_POST.en), linkLabel: volumeCopy.compareLinkLabel }
       : null;
-    const volumeFaqs = buildVolumeFaqs(ordered, locale, `${siteUrl}${parkaPath}`);
+    const strength = getStrength("volume-lashes", locale);
+    const volumeFaqs = [
+      ...buildVolumeFaqs(ordered, locale, `${siteUrl}${parkaPath}`),
+      ...(strength?.faqs || []),
+    ];
     const head = buildVolumeHead(ordered, locale, business.name);
     const volumeHero = primaryLandingImage(ordered, definition.heroServiceSlug) || heroImage;
     return (
@@ -197,6 +204,7 @@ export default async function ServiceLandingPage({ params }: PageProps) {
           compare={compare}
           posts={posts}
           faqs={volumeFaqs}
+          strength={strength}
         />
         <JsonLd
           data={[
@@ -223,7 +231,19 @@ export default async function ServiceLandingPage({ params }: PageProps) {
     );
   }
 
-  const relatedPosts = await loadRelatedBlogPosts(services.map((s) => s._id), locale);
+  const dbRelated = await loadRelatedBlogPosts(services.map((s) => s._id), locale);
+  const strength = getStrength(definition.key, locale);
+  const curated = (strength?.guides || [])
+    .filter((guide) => !isPrunedBlog({ slug: guide.slug }))
+    .map((guide) => ({ title: guide.label, slug: guide.slug, excerpt: "" }));
+  const seenGuides = new Set(curated.map((post) => post.slug));
+  const relatedPosts = [...curated, ...dbRelated.filter((post) => !seenGuides.has(post.slug))].slice(0, 6);
+  const pageLinks = (strength?.pages || []).flatMap((ref) => {
+    const target = SERVICE_LANDING_PAGES.find((d) => d.key === ref.key);
+    if (!target) return [];
+    return [{ href: serviceLandingPath(landingSlugForLocale(target, locale)), label: ref.label }];
+  });
+  const addedFaqs = [...lashFaqs, ...(strength?.faqs || [])];
 
   return (
     <ServiceLandingTranslationProvider slugsByLocale={slugsByLocaleForLanding(definition)}>
@@ -235,8 +255,10 @@ export default async function ServiceLandingPage({ params }: PageProps) {
         primaryServiceId={hero._id}
         relatedPosts={relatedPosts}
         lashSummary={lashSummary}
-        extraFaqs={lashFaqs}
+        extraFaqs={addedFaqs}
         guides={guides}
+        strength={strength}
+        pageLinks={pageLinks}
       />
       <JsonLd
         data={[
@@ -246,9 +268,13 @@ export default async function ServiceLandingPage({ params }: PageProps) {
             description: content.metaDescription,
             url: pageUrl,
             image: heroImage,
-            offers: services.map((s) => ({ name: s.name, priceCents: s.priceCents, id: s._id })),
+            offers: services.map((s) => ({
+              name: isHydraFacial(s) ? "Hydro Facial" : s.name,
+              priceCents: s.priceCents,
+              id: s._id,
+            })),
           }),
-          { ...faqJsonLd([...lashFaqs, ...content.faqs].map((f) => ({ q: f.q, a: f.a }))), inLanguage },
+          { ...faqJsonLd([...addedFaqs, ...content.faqs].map((f) => ({ q: f.q, a: f.a }))), inLanguage },
           breadcrumbJsonLd(
             [
               { name: "Home", path: "/" },
