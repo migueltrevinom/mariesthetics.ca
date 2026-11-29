@@ -2,7 +2,7 @@ import { BlogLashGuideLink, isLashPost } from "@/components/blog/BlogLashGuideLi
 import { getOpeningHoursSpec } from "@/lib/businessHours";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { BlogPostBody } from "@/components/blog/BlogPostBody";
 import { enhancePostHtml, POST_COPY } from "@/lib/blog/enhance";
 import { authorFor, authorPath, personJsonLd } from "@/lib/blog/authors";
@@ -17,9 +17,9 @@ import { BlogLocaleFallbackNotice } from "@/components/blog/BlogLocaleFallbackNo
 import { formatBlogDate } from "@/components/blog/formatBlogDate";
 import {
   blogLanguageDir,
-  buildBlogHreflangAlternates,
   localeToHreflang,
 } from "@/lib/blog/locales";
+import { publicBlogHreflang, redirectForPrunedPost, redirectPathForSlug, rewritePrunedBlogLinks } from "@/lib/blog/prune";
 import { JsonLd } from "@/components/seo/JsonLd";
 import {
   getPublishedBlogPostBySlug,
@@ -42,9 +42,22 @@ export const dynamic = "force-dynamic";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
+async function loadPublicPost(slug: string) {
+  const known = redirectPathForSlug(slug);
+  if (known) permanentRedirect(known);
+  const post = await getPublishedBlogPostBySlug(slug);
+  const destination = redirectForPrunedPost({
+    slug,
+    language: post?.language,
+    translations: post?.translations,
+  });
+  if (destination) permanentRedirect(destination);
+  return post;
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const post = await getPublishedBlogPostBySlug(slug);
+  const post = await loadPublicPost(slug);
 
   if (!post) {
     const path = blogPostPath(normalizeBlogSlugForLookup(slug) || slug);
@@ -59,7 +72,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       : `${siteUrl}${post.coverImage}`
     : undefined;
 
-  const hreflangAlternates = buildBlogHreflangAlternates(post.translations);
+  const hreflangAlternates = publicBlogHreflang(post.translations);
 
   return buildMetadata({
     title,
@@ -80,7 +93,8 @@ function slugsByLocale(
 ): Partial<Record<Locale, string>> {
   const map: Partial<Record<Locale, string>> = {};
   for (const t of translations) {
-    if (["en", "es", "tl", "pa", "ar"].includes(t.language)) {
+    if (t.language === "pa") continue;
+    if (["en", "es", "tl", "ar"].includes(t.language)) {
       map[t.language as Locale] = t.slug;
     }
   }
@@ -89,7 +103,7 @@ function slugsByLocale(
 
 export default async function BlogPostPage({ params }: PageProps) {
   const { slug } = await params;
-  const post = await getPublishedBlogPostBySlug(slug);
+  const post = await loadPublicPost(slug);
 
   if (!post) {
     notFound();
@@ -116,6 +130,7 @@ export default async function BlogPostPage({ params }: PageProps) {
   const altFallback = copy.alt(guideLabel || svc?.name || post.category || "Mari Esthetics", post.title);
 
   const enhanced = enhancePostHtml(post.content, altFallback);
+  enhanced.html = rewritePrunedBlogLinks(enhanced.html);
   const shortAnswer = (post.shortAnswer || "").trim();
   const author = authorFor(post.author);
   const related = await getRelatedPosts(post, 4);

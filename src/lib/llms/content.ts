@@ -13,6 +13,7 @@ import { BlogPost, Service } from "@/lib/db/models";
 import { isHydraFacial } from "@/lib/services/landing/hydraMatch";
 import { isVolumeLash } from "@/lib/services/landing/volumeMatch";
 import { isWestLashService } from "@/lib/services/landing/westLashMatch";
+import { isPrunedBlog } from "@/lib/blog/prune";
 import { VOLUME_COST_POST, VOLUME_FEATURED_POSTS } from "@/lib/services/landing/volumePosts";
 
 export type LlmsServiceRow = { _id: string; name: string; slug: string; category: string; priceCents: number; depositCents: number; durationMin: number };
@@ -58,7 +59,9 @@ function matches(def: LandingDefinition, s: LlmsServiceRow) {
   return def.match.slugs.includes(s.slug);
 }
 
-const BLOG_HUB_SLUGS = [VOLUME_COST_POST.en, ...VOLUME_FEATURED_POSTS.en.map((post) => post.slug)];
+const BLOG_HUB_SLUGS = [VOLUME_COST_POST.en, ...VOLUME_FEATURED_POSTS.en.map((post) => post.slug)].filter(
+  (slug) => !isPrunedBlog({ slug, language: "en" })
+);
 
 /** Short llms.txt: who/what/where, live prices, and key pages. Not the full article dump. */
 export function formatLlmsSummary(services: LlmsServiceRow[], rows: LlmsBlogRow[] = []): string {
@@ -100,7 +103,7 @@ export function formatLlmsSummary(services: LlmsServiceRow[], rows: LlmsBlogRow[
 
   const bySlug = new Map(rows.map((row) => [row.slug, row]));
   let hubs = "\n## Blog hubs\n\n";
-  hubs += `- [Blog](${siteUrl}/blog): Lash, brow, facial, and studio guides in English, Spanish, Tagalog, Punjabi, and Arabic.\n`;
+  hubs += `- [Blog](${siteUrl}/blog): Lash, brow, facial, and studio guides in English, Spanish, Tagalog, and Arabic.\n`;
   for (const slug of BLOG_HUB_SLUGS) {
     const row = bySlug.get(slug);
     if (!row) continue;
@@ -160,12 +163,14 @@ function serviceKeyFor(row: LlmsBlogRow, byId: Map<string, LlmsServiceRow>): Lan
 
 /** Blog posts grouped by language, then service; each with its short answer (or excerpt). */
 export function formatLlmsBlogSection(rows: LlmsBlogRow[], full: boolean, services: LlmsServiceRow[] = []): string {
-  if (!rows.length) return "\n## Blog\n\nNo published articles yet.\n";
+  const visible = rows.filter((row) => !isPrunedBlog(row));
+  if (!visible.length) return "\n## Blog\n\nNo published articles yet.\n";
   const byId = new Map(services.map((s) => [s._id, s]));
   const order: Array<LandingKey | "other"> = [...SERVICE_LANDING_PAGES.map((d) => d.key), "other"];
-  let out = `\n## Blog articles (${rows.length} published, by language and service)\n`;
+  let out = `\n## Blog articles (${visible.length} published, by language and service)\n`;
   for (const lang of LANGS) {
-    const inLang = rows.filter((r) => r.language === lang);
+    if (lang === "pa") continue;
+    const inLang = visible.filter((r) => r.language === lang);
     if (!inLang.length) continue;
     out += `\n## Blog — ${LANG_NAMES[lang]} (${inLang.length})\n`;
     for (const key of order) {
@@ -221,7 +226,7 @@ export async function buildLlmsTxt(full = false): Promise<string> {
   if (hit && hit.fp === fp && Date.now() - hit.at < MAX_AGE_MS) return hit.body;
 
   const [discovery, services] = await Promise.all([getPublishedPostsForDiscovery(), loadServices()]);
-  const rows: LlmsBlogRow[] = discovery.map((r: PublishedBlogDiscoveryRow) => ({
+  const rows: LlmsBlogRow[] = discovery.filter((r) => !isPrunedBlog(r)).map((r: PublishedBlogDiscoveryRow) => ({
     slug: r.slug,
     language: r.language,
     title: r.title,

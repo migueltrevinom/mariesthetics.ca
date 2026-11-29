@@ -8,7 +8,10 @@ import type { LandingContent } from "@/lib/services/landing/types";
 import type { LandingServiceRow, RelatedBlogPost } from "@/lib/services/landing/queries";
 import { relatedBlogPath } from "@/lib/services/landing/queries";
 import { LashSummaryBox } from "@/components/services/LashSummaryBox";
+import { StrengthSections } from "@/components/services/StrengthSections";
 import type { LashSummary } from "@/lib/services/landing/lashSummary";
+import type { StrengthCopy } from "@/lib/services/landing/strength";
+import { isHydraFacial } from "@/lib/services/landing/hydraMatch";
 type Props = {
   locale: Locale;
   content: LandingContent;
@@ -19,6 +22,8 @@ type Props = {
   lashSummary?: LashSummary | null;
   extraFaqs?: Array<{ q: string; a: string }>;
   guides?: { href: string; label: string }[] | null;
+  strength?: StrengthCopy | null;
+  pageLinks?: { href: string; label: string }[];
 };
 
 export function ServiceLandingView({
@@ -31,6 +36,8 @@ export function ServiceLandingView({
   lashSummary,
   extraFaqs = [],
   guides,
+  strength,
+  pageLinks = [],
 }: Props) {
   const faqs = [...extraFaqs, ...content.faqs];
   const dir = locale === "ar" ? "rtl" : "ltr";
@@ -87,6 +94,7 @@ export function ServiceLandingView({
       </section>
 
       <div className="mx-auto max-w-6xl px-6 md:px-10">
+        {strength ? <StrengthSections copy={strength} pageLinks={pageLinks} /> : null}
         <section className="mt-16 grid gap-12 md:grid-cols-2">
           <Reveal>
             <h2 className="display text-2xl text-[var(--ink)] md:text-3xl">What to expect</h2>
@@ -138,9 +146,10 @@ export function ServiceLandingView({
               <tbody>
                 {services.map((svc) => {
                   const localized = getLocalizedService(svc, locale);
+                  const visibleName = isHydraFacial(svc) ? "Hydro Facial" : localized.name;
                   return (
                     <tr key={svc._id} className="border-t border-[var(--border-color)]">
-                      <td className="px-4 py-4 font-medium text-[var(--ink)]">{localized.name}</td>
+                      <td className="px-4 py-4 font-medium text-[var(--ink)]">{visibleName}</td>
                       <td className="px-4 py-4 text-[var(--ink-soft)]">{svc.durationMin} min</td>
                       <td className="px-4 py-4 text-[var(--ink)]">{formatCad(svc.priceCents)}</td>
                       <td className="hidden px-4 py-4 text-[var(--ink-soft)] sm:table-cell">

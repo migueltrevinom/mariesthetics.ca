@@ -8,6 +8,7 @@ import { formatCad } from "@/lib/money";
 import { Logo } from "@/components/public/Logo";
 import { useLanguage } from "@/components/i18n/LanguageContext";
 import { useOpeningHoursLines } from "@/components/public/OpeningHoursContext";
+import { ABOUT_MARINELLE_HREF, ABOUT_MARINELLE_LABEL } from "@/lib/nav/aboutLink";
 
 export type NavService = {
   id: string;
@@ -83,7 +84,7 @@ export function MegaMenu({
   onClose: () => void;
   navServices: NavService[];
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const hoursLines = useOpeningHoursLines();
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const [categoryMetaMap, setCategoryMetaMap] = useState<Map<string, CategoryMeta>>(new Map());
@@ -132,6 +133,10 @@ export function MegaMenu({
   }, [open]);
 
   const exploreLinks = [
+    {
+      href: ABOUT_MARINELLE_HREF,
+      label: ABOUT_MARINELLE_LABEL[locale] || ABOUT_MARINELLE_LABEL.en,
+    },
     {
       href: "/services",
       label:
