@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { buildBlogHreflangAlternates, blogPostUrl } from "@/lib/blog/locales";
+import { blogPostUrl } from "@/lib/blog/locales";
+import { publicBlogHreflang } from "@/lib/blog/prune";
 import { getPublishedPostsForSitemap } from "@/lib/blog/queries";
 import { SERVICE_LANDING_PAGES } from "@/lib/services/landing/registry";
 import { hreflangAlternatesForLanding } from "@/lib/services/landing/resolve";
@@ -55,7 +56,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (!post.slug) continue;
     const gid = String(post.translationGroupId || post.slug);
     const siblings = translationsByGroup.get(gid) || [];
-    const languages = buildBlogHreflangAlternates(
+    const languages = publicBlogHreflang(
       siblings.map((s) => ({
         language: s.language as "en" | "es" | "tl" | "pa" | "ar",
         slug: s.slug,

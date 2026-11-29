@@ -5,6 +5,8 @@ import { Reveal } from "@/components/public/Reveal";
 import { getLocalizedService } from "@/lib/i18n/serviceTranslations";
 import { formatCad } from "@/lib/money";
 import { VOLUME_COPY } from "@/lib/services/landing/volumeCopy";
+import { StrengthSections } from "@/components/services/StrengthSections";
+import type { StrengthCopy } from "@/lib/services/landing/strength";
 import { densityLabel } from "@/lib/services/landing/volumePage";
 import type { LandingServiceRow } from "@/lib/services/landing/queries";
 
@@ -32,6 +34,7 @@ type Props = {
   compare: Compare | null;
   posts: PostLink[];
   faqs: Array<{ q: string; a: string }>;
+  strength?: StrengthCopy | null;
 };
 
 function PriceCard({
@@ -91,6 +94,7 @@ export function VolumeLandingView({
   compare,
   posts,
   faqs,
+  strength,
 }: Props) {
   const c = VOLUME_COPY[locale] || VOLUME_COPY.en;
   const dir = locale === "ar" ? "rtl" : "ltr";
@@ -207,6 +211,8 @@ export function VolumeLandingView({
             ) : null}
           </div>
         </section>
+
+        {strength ? <StrengthSections copy={strength} /> : null}
 
         {compare ? (
           <section className="mt-16">

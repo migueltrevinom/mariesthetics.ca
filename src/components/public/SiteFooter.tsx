@@ -13,6 +13,7 @@ import { SERVICE_LANDING_PAGES } from "@/lib/services/landing/registry";
 import { LANDING_CHIP_LABELS } from "@/lib/services/landing/quickLabels";
 import { landingSlugForLocale } from "@/lib/services/landing/resolve";
 import { serviceLandingPath } from "@/lib/services/landing/paths";
+import { ABOUT_MARINELLE_HREF, ABOUT_MARINELLE_LABEL } from "@/lib/nav/aboutLink";
 
 export interface SocialLinkItem {
   _id: string;
@@ -59,6 +60,10 @@ export function SiteFooter() {
   }, []);
 
   const nav = [
+    {
+      href: ABOUT_MARINELLE_HREF,
+      label: ABOUT_MARINELLE_LABEL[locale] || ABOUT_MARINELLE_LABEL.en,
+    },
     {
       href: "/services",
       label: t("nav.services") !== "nav.services" ? t("nav.services") : "Services",

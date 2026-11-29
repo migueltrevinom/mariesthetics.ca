@@ -131,14 +131,13 @@ test("price comparison is computed from sourced lash studios and does not say ch
   }
 });
 
-test("each language links the price comparison to its own volume cost post", () => {
+test("price comparison links stay on keeper posts", () => {
   assert.equal(volumePostPath(VOLUME_COST_POST.en), "/blog/volume-lash-cost-edmonton-2026-full-set-fill-prices");
-  assert.equal(volumePostPath(VOLUME_COST_POST.es), "/blog/precio-pestanas-de-volumen-edmonton-2026");
+  assert.equal(volumePostPath(VOLUME_COST_POST.es), volumePostPath(VOLUME_COST_POST.en));
   assert.equal(volumePostPath(VOLUME_COST_POST.tl), "/blog/magkano-volume-lashes-edmonton-2026");
-  assert.equal(volumePostPath(VOLUME_COST_POST.pa), "/blog/edmonton-volume-lashes-kimat-2026");
-  assert.match(volumePostPath(VOLUME_COST_POST.ar), /\/blog\/%D9%83%D9%85-%D8%B3%D8%B9%D8%B1-/);
-  assert.equal(VOLUME_COST_POST.pa === VOLUME_COST_POST.en, false);
-  assert.equal(VOLUME_COST_POST.ar === VOLUME_COST_POST.en, false);
+  assert.equal(volumePostPath(VOLUME_COST_POST.pa), volumePostPath(VOLUME_COST_POST.en));
+  assert.equal(volumePostPath(VOLUME_COST_POST.ar), volumePostPath(VOLUME_COST_POST.en));
+  assert.equal(VOLUME_COST_POST.tl === VOLUME_COST_POST.en, false);
 });
 
 test("title, H1 and H2s name volume lash extensions in West Edmonton in every language", () => {

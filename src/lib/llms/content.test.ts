@@ -4,8 +4,8 @@ import { formatLlmsBlogSection, formatLlmsSummary } from "./content";
 
 describe("formatLlmsBlogSection", () => {
   it("lists all language variants with encoded blog URLs", () => {
-    const arSlug = "حواجب-بودرة-ادمونتون-الخريف";
-    const enSlug = "powder-brows-edmonton-book-this-fall";
+    const arSlug = "اختبار-ترميز-حواجب-بودرة";
+    const enSlug = "keeper-encoding-fixture-not-a-real-post";
     const gid = "group-1";
 
     const body = formatLlmsBlogSection(
@@ -24,12 +24,20 @@ describe("formatLlmsBlogSection", () => {
           excerpt: "احجزي في الخريف",
           translationGroupId: gid,
         },
+        {
+          slug: "powder-brows-edmonton-book-this-fall",
+          language: "en",
+          title: "Cut powder brow post",
+          excerpt: "should stay out",
+          translationGroupId: "cut-group",
+        },
       ],
       false
     );
 
     assert.match(body, /## Blog articles/);
-    assert.match(body, /English[\s\S]*\[Powder Brows\]\(.*powder-brows-edmonton-book-this-fall\): Book this fall/);
+    assert.match(body, /English[\s\S]*\[Powder Brows\]\(.*keeper-encoding-fixture-not-a-real-post\): Book this fall/);
+    assert.doesNotMatch(body, /Cut powder brow post/);
     assert.match(body, /Arabic[\s\S]*%D8%/);
     assert.doesNotMatch(body, /No published articles yet/);
   });
