@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getActiveServices, getAllServices, createService, updateService, deleteService } from "../modules/service.module";
+import { definedOnly } from "../middlewares/validation.middleware";
 
 export async function handleGetActive(): Promise<NextResponse> {
 	try {
@@ -31,10 +32,28 @@ export async function handleCreate(req: Request, validatedData: any): Promise<Ne
 	}
 }
 
+/**
+ * Only fields that were sent are updated. Translation maps are set per language
+ * ("nameTranslations.es") so sending one language never blanks the others.
+ */
+export function toServiceUpdate(rest: Record<string, unknown>): Record<string, unknown> {
+	const out: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(definedOnly(rest))) {
+		if ((key === "nameTranslations" || key === "descriptionTranslations") && value && typeof value === "object") {
+			for (const [lang, text] of Object.entries(value as Record<string, unknown>)) {
+				if (text !== undefined) out[`${key}.${lang}`] = text;
+			}
+			continue;
+		}
+		out[key] = value;
+	}
+	return out;
+}
+
 export async function handleUpdate(req: Request, validatedData: any): Promise<NextResponse> {
 	try {
 		const { id, ...rest } = validatedData;
-		const service = await updateService(id, rest);
+		const service = await updateService(id, toServiceUpdate(rest));
 		return NextResponse.json({ service });
 	} catch (err: any) {
 		console.error("[Service Controller Update Error]:", err.message);

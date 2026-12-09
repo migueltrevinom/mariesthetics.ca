@@ -94,7 +94,7 @@ export const VOLUME_COPY: Record<Locale, VolumeCopy> = {
     lengthQ: "How long is a volume lash appointment?",
     lengthA: (lines) => lines,
     fillQ: "When do I book a volume fill instead of a new set?",
-    fillIntro: "From the Volume Fill menu:",
+    fillIntro: "From the studio's volume fill notes:",
     vsQ: "How is volume different from hybrid?",
     vsA: (url) =>
       `Volume uses multi-dimensional fans for a fuller look. Hybrid mixes classic and volume lashes. Classic is one extension on each natural lash. A studio guide compares the three: ${url}`,
@@ -200,7 +200,7 @@ export const VOLUME_COPY: Record<Locale, VolumeCopy> = {
     lengthQ: "Gaano katagal ang volume lash appointment?",
     lengthA: (lines) => lines,
     fillQ: "Kailan fill, at kailan bagong set?",
-    fillIntro: "Mula sa Volume Fill menu:",
+    fillIntro: "Mula sa tala ng studio para sa volume fill:",
     vsQ: "Ano ang pinagkaiba ng volume at hybrid?",
     vsA: (url) =>
       `Ang volume ay multi-dimensional fans para mas puno. Hinahalo ng hybrid ang classic at volume. Ang classic ay isang extension sa bawat natural lash. May gabay ang studio na nagkukumpara sa tatlo: ${url}`,

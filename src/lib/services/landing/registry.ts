@@ -39,7 +39,13 @@ export const SERVICE_LANDING_PAGES: LandingDefinition[] = [
   },
   {
     key: "powder-brows",
-    match: { type: "serviceSlugs", slugs: ["soft-powder-brows"] },
+    match: {
+      type: "service",
+      ids: ["6a6ec8e36bbb26a316fb202c"],
+      slugs: ["soft-powder-brows"],
+      names: ["Soft Powder Brows", "Powder Brows"],
+      category: "permanentMakeUp",
+    },
     heroServiceSlug: "soft-powder-brows",
     slugs: {
       en: "powder-brows-edmonton",
@@ -51,7 +57,13 @@ export const SERVICE_LANDING_PAGES: LandingDefinition[] = [
   },
   {
     key: "lip-blush",
-    match: { type: "serviceSlugs", slugs: ["lip-blush"] },
+    match: {
+      type: "service",
+      ids: ["6a735899191b0594eab40f2e"],
+      slugs: ["lip-blush"],
+      names: ["Lip Blush"],
+      category: "permanentMakeUp",
+    },
     heroServiceSlug: "lip-blush",
     slugs: {
       en: "lip-blush-edmonton",
@@ -63,7 +75,13 @@ export const SERVICE_LANDING_PAGES: LandingDefinition[] = [
   },
   {
     key: "lip-neutralization",
-    match: { type: "serviceSlugs", slugs: ["lip-neutralization"] },
+    match: {
+      type: "service",
+      ids: ["6a70b05fbb6115f32bac5ad6"],
+      slugs: ["lip-neutralization"],
+      names: ["Lip Neutralization", "Lip Neutralisation"],
+      category: "permanentMakeUp",
+    },
     heroServiceSlug: "lip-neutralization",
     slugs: {
       en: "lip-neutralization-edmonton",
@@ -99,7 +117,13 @@ export const SERVICE_LANDING_PAGES: LandingDefinition[] = [
   },
   {
     key: "anti-aging-facial",
-    match: { type: "serviceSlugs", slugs: ["anti-aging-facial"] },
+    match: {
+      type: "service",
+      ids: ["6a78d5f781a61e538cb40eb2"],
+      slugs: ["anti-aging-facial"],
+      names: ["Anti-aging Facial", "Anti Aging Facial", "Antiaging Facial"],
+      category: "facials",
+    },
     heroServiceSlug: "anti-aging-facial",
     slugs: {
       en: "anti-aging-facial-edmonton",
@@ -111,7 +135,13 @@ export const SERVICE_LANDING_PAGES: LandingDefinition[] = [
   },
   {
     key: "deep-cleansing-facial",
-    match: { type: "serviceSlugs", slugs: ["deep-cleansing-facial"] },
+    match: {
+      type: "service",
+      ids: ["6a6ec8e36bbb26a316fb206a"],
+      slugs: ["deep-cleansing-facial"],
+      names: ["Deep Cleansing Facial", "Deep Cleanse Facial"],
+      category: "facials",
+    },
     heroServiceSlug: "deep-cleansing-facial",
     slugs: {
       en: "deep-cleansing-facial-edmonton",

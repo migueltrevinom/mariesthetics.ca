@@ -6,6 +6,12 @@ import { ServiceEditor } from "@/components/admin/ServiceEditor";
 
 export const dynamic = "force-dynamic";
 
+function translationMap(value: unknown): { en: string; tl: string; pa: string; ar: string; es: string } {
+  const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const pick = (k: string) => (typeof v[k] === "string" ? (v[k] as string) : "");
+  return { en: pick("en"), tl: pick("tl"), pa: pick("pa"), ar: pick("ar"), es: pick("es") };
+}
+
 interface AdminEditServicePageProps {
   params: Promise<{ id: string }>;
 }
@@ -53,6 +59,14 @@ export default async function AdminEditServicePage({ params }: AdminEditServiceP
     category: String(dbService.category ?? "general"),
     photos,
     images: serviceImages,
+    // Pass every editable field through, or saving the form blanks it (a cleared slug used to
+    // unlink service pages from their menu row).
+    slug: String(dbService.slug ?? ""),
+    metaTitle: String(dbService.metaTitle ?? ""),
+    metaDescription: String(dbService.metaDescription ?? ""),
+    keywords: String(dbService.keywords ?? ""),
+    nameTranslations: translationMap(dbService.nameTranslations),
+    descriptionTranslations: translationMap(dbService.descriptionTranslations),
   };
 
   return (
