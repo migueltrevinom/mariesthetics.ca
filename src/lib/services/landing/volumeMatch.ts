@@ -63,13 +63,20 @@ function preferId<T extends VolumeServiceRef>(rows: T[], id: string): T | undefi
   return rows.find((row) => row._id === id) || rows[0];
 }
 
-/** One set and one fill. Known ids win when the menu has duplicates; otherwise the first match. */
+const SOFT = /\bsoft\b/i;
+
+/**
+ * The menu can carry more than one volume tier (e.g. "Soft Volume Set (3D-5D)" + "Soft Volume Fill"
+ * and "Volume Set 6D-10D" + "Volume Fill"). Known ids win; otherwise the fill whose "soft" tier
+ * matches the chosen set; otherwise the first match.
+ */
 export function pickVolumePair<T extends VolumeServiceRef>(rows: T[]): { set?: T; fill?: T } {
   const set = preferId(rows.filter(isVolumeSet), VOLUME_SET_ID);
-  const fill = preferId(
-    rows.filter((row) => isVolumeFill(row) && row !== set),
-    VOLUME_FILL_ID
-  );
+  const fills = rows.filter((row) => isVolumeFill(row) && row !== set);
+  const byId = fills.find((row) => row._id === VOLUME_FILL_ID);
+  const setSoft = set ? SOFT.test(words(set.name)) : false;
+  const sameTier = set ? fills.find((row) => SOFT.test(words(row.name)) === setSoft) : undefined;
+  const fill = byId || sameTier || fills[0];
   return { set, fill };
 }
 

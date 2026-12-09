@@ -27,9 +27,42 @@ export const createServiceSchema = z.object({
 	descriptionTranslations: languageMapSchema,
 });
 
-export const updateServiceSchema = createServiceSchema.extend({
+const partialLanguageMapSchema = z.object({
+	en: z.string().optional(),
+	tl: z.string().optional(),
+	pa: z.string().optional(),
+	ar: z.string().optional(),
+	es: z.string().optional(),
+}).optional();
+
+/**
+ * Updates only touch the fields that were sent. No defaults here: a default of "" used to
+ * wipe a service's slug, SEO fields and translations whenever a client (the active toggle,
+ * or the editor) saved without them, which unlinked the powder brows pages from their service.
+ */
+export const updateServiceSchema = z.object({
 	id: z.string().min(1, "Service ID is required"),
+	name: z.string().min(1, "Service name is required").optional(),
+	description: z.string().optional(),
+	durationMin: z.number().int().min(15, "Duration must be at least 15 minutes").optional(),
+	priceCents: z.number().int().min(0, "Price cannot be negative").optional(),
+	depositCents: z.number().int().min(0, "Deposit cannot be negative").optional(),
+	category: z.string().min(1, "Category is required").optional(),
+	sortOrder: z.number().int().optional(),
+	active: z.boolean().optional(),
+	photos: z.array(z.string().url("Please enter valid image URLs")).max(5, "Maximum of 5 photos allowed").optional(),
+	slug: z.string().optional(),
+	metaTitle: z.string().optional(),
+	metaDescription: z.string().optional(),
+	keywords: z.string().optional(),
+	nameTranslations: partialLanguageMapSchema,
+	descriptionTranslations: partialLanguageMapSchema,
 });
+
+/** Drop undefined keys so `$set` never receives them. */
+export function definedOnly<T extends Record<string, unknown>>(data: T): Partial<T> {
+	return Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
 
 export function withValidation<T>(schema: z.Schema<T>, handler: (req: Request, validatedData: T) => Promise<NextResponse>) {
 	return async (req: Request): Promise<NextResponse> => {

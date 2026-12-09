@@ -14,7 +14,11 @@ export type LandingKey =
 
 export type LandingMatch =
   | { type: "category"; category: string }
-  | { type: "serviceSlugs"; slugs: string[] }
+  /**
+   * One named service. Matched by stable Mongo id, slug, or normalized name, so a rename,
+   * a cleared slug, or a duration edit in the admin cannot drop the page's service.
+   */
+  | { type: "service"; ids: string[]; slugs: string[]; names: string[]; category?: string }
   /** Volume Set + Volume Fill. Matched by name or id because Volume Fill's slug may be empty. */
   | { type: "volumeLashes" }
   /** Hydro Facial. Matched by id or name because the live slug is empty. */

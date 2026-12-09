@@ -32,6 +32,7 @@ import { VOLUME_COST_POST, VOLUME_FEATURED_POSTS, VOLUME_PARKA_POST, resolvePubl
 import { getStrength } from "@/lib/services/landing/strength";
 import { isPrunedBlog } from "@/lib/blog/prune";
 import { isHydraFacial } from "@/lib/services/landing/hydraMatch";
+import { pickHeroService } from "@/lib/services/landing/serviceMatch";
 import { AUTHORS, DEFAULT_BLOG_AUTHOR, personJsonLd } from "@/lib/blog/authors";
 import { formatCad } from "@/lib/money";
 import {
@@ -116,12 +117,20 @@ export default async function ServiceLandingPage({ params }: PageProps) {
 
   const { definition, locale } = resolved;
   const services = await loadServicesForLanding(definition);
-  if (!services.length) notFound();
+  // A known landing URL must never 404 because the live menu changed (rename, cleared slug,
+  // duration edit). With no matching service the page still renders its guide copy and
+  // sends the booking button to the full menu; it just shows no price card.
+  if (!services.length) {
+    console.error(`[service-landing] no live service matched "${definition.key}" (${slug}); rendering without prices`);
+  }
   // Appointment lengths always come from live DB durations, never hardcoded copy.
   const content = applyLandingDurations(getLandingContent(definition.key, locale), services, locale);
 
-  const hero =
-    services.find((s) => s.slug === definition.heroServiceSlug) || services[0];
+  const hero = pickHeroService(
+    services,
+    definition.heroServiceSlug,
+    definition.match.type === "service" ? definition.match : undefined
+  );
   const heroImage = primaryLandingImage(services, definition.heroServiceSlug) || "";
   const pagePath = serviceLandingPath(resolved.pathSlug);
   const pageUrl = `${siteUrl}${pagePath}`;
@@ -252,7 +261,7 @@ export default async function ServiceLandingPage({ params }: PageProps) {
         content={content}
         services={services}
         heroImage={heroImage}
-        primaryServiceId={hero._id}
+        primaryServiceId={hero?._id}
         relatedPosts={relatedPosts}
         lashSummary={lashSummary}
         extraFaqs={addedFaqs}

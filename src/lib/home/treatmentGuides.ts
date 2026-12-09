@@ -6,6 +6,7 @@ import { isVolumeSet } from "@/lib/services/landing/volumeMatch";
 import { isWestLashService } from "@/lib/services/landing/westLashMatch";
 import type { LandingDefinition, LandingKey } from "@/lib/services/landing/types";
 import { formatCad } from "@/lib/money";
+import { matchesServiceIdentity } from "@/lib/services/landing/serviceMatch";
 
 /** A live service row (only what the cards need). */
 export type GuideServiceRow = {
@@ -59,7 +60,7 @@ function candidatesFor(def: LandingDefinition, rows: GuideServiceRow[]): GuideSe
     if (match.type === "category") return r.category === match.category;
     if (match.type === "volumeLashes") return r.category === "lashes";
     if (match.type === "hydraFacial") return isHydraFacial(r);
-    return match.slugs.includes(r.slug);
+    return matchesServiceIdentity(r, match);
   });
   const priced = matched.filter((r) => r.priceCents > 0);
   if (def.key === "volume-lashes") return priced.filter(isVolumeSet);
@@ -76,7 +77,10 @@ export function buildTreatmentGuideCards(rows: GuideServiceRow[]): TreatmentGuid
     const cands = candidatesFor(def, rows);
     const cheapest = [...cands].sort((a, b) => a.priceCents - b.priceCents)[0];
     const durs = cands.map((r) => r.durationMin).filter((d) => d > 0);
-    const hero = rows.find((r) => r.slug === def.heroServiceSlug && r.photos.length > 0);
+    const ids = def.match.type === "service" ? def.match.ids : [];
+    const hero =
+      rows.find((r) => !!r.slug && r.slug === def.heroServiceSlug && r.photos.length > 0) ||
+      rows.find((r) => ids.includes(r._id) && r.photos.length > 0);
     const withPhoto = hero || cands.find((r) => r.photos.length > 0);
     return {
       key: def.key,
