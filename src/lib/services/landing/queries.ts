@@ -7,6 +7,7 @@ import { previewServicesForLanding, SERVICE_LANDING_DEV_PREVIEW } from "./previe
 import { isHydraFacial } from "./hydraMatch";
 import { isVolumeLash } from "./volumeMatch";
 import { isWestLashService } from "./westLashMatch";
+import { matchesServiceIdentity, pickHeroService } from "./serviceMatch";
 
 export type LandingServiceRow = {
   _id: string;
@@ -28,7 +29,7 @@ export type RelatedBlogPost = {
   excerpt: string;
 };
 
-function matchesService(row: LandingServiceRow, match: LandingMatch): boolean {
+export function matchesService(row: LandingServiceRow, match: LandingMatch): boolean {
   if (match.type === "category") {
     return row.category === match.category;
   }
@@ -41,7 +42,7 @@ function matchesService(row: LandingServiceRow, match: LandingMatch): boolean {
   if (match.type === "hydraFacial") {
     return isHydraFacial(row);
   }
-  return match.slugs.includes(row.slug);
+  return matchesServiceIdentity(row, match);
 }
 
 export async function loadServicesForLanding(
@@ -136,7 +137,7 @@ export function primaryLandingImage(
   services: LandingServiceRow[],
   heroServiceSlug: string
 ): string | undefined {
-  const hero = services.find((s) => s.slug === heroServiceSlug) || services[0];
+  const hero = pickHeroService(services, heroServiceSlug);
   const photo = hero?.photos?.[0];
   if (!photo) return `/images/services/${heroServiceSlug}.jpg`;
   return photo;

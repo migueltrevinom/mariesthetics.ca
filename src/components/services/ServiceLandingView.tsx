@@ -17,7 +17,8 @@ type Props = {
   content: LandingContent;
   services: LandingServiceRow[];
   heroImage: string;
-  primaryServiceId: string;
+  /** Undefined when the live menu has no matching service; the button then opens the full booking menu. */
+  primaryServiceId?: string;
   relatedPosts: RelatedBlogPost[];
   lashSummary?: LashSummary | null;
   extraFaqs?: Array<{ q: string; a: string }>;
@@ -63,7 +64,7 @@ export function ServiceLandingView({
             </div>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
-                href={`/book?serviceId=${primaryServiceId}`}
+                href={primaryServiceId ? `/book?serviceId=${primaryServiceId}` : "/book"}
                 className="btn-primary text-xs !px-6 !py-3"
               >
                 {content.bookCta}
@@ -132,6 +133,7 @@ export function ServiceLandingView({
               Prices and deposits are loaded from the live studio menu and update automatically.
             </p>
           </Reveal>
+          {services.length > 0 ? (
           <div className="mt-6 overflow-hidden rounded-2xl border border-[var(--border-color)]">
             <table className="w-full text-left text-sm">
               <thead className="bg-[var(--mist)] text-[10px] uppercase tracking-wider text-[var(--ink-soft)]">
@@ -169,6 +171,13 @@ export function ServiceLandingView({
               </tbody>
             </table>
           </div>
+          ) : (
+            <p className="mt-6 text-sm text-[var(--ink-soft)]">
+              <Link href="/services" className="font-semibold text-gold hover:text-gold-bright">
+                {content.allServicesLabel}
+              </Link>
+            </p>
+          )}
         </section>
 
         {relatedPosts.length > 0 ? (

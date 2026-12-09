@@ -4,6 +4,7 @@ import { normalizeServiceLandingSlugParam } from "./paths";
 import type { LandingDefinition, ResolvedLanding } from "./types";
 import { isHydraFacial } from "./hydraMatch";
 import { isVolumeLash } from "./volumeMatch";
+import { matchesServiceIdentity } from "./serviceMatch";
 
 const LOCALES: Locale[] = ["en", "es", "tl", "pa", "ar"];
 
@@ -46,11 +47,6 @@ export function hreflangAlternatesForLanding(def: LandingDefinition): Record<str
   return map;
 }
 
-const FACIAL_DEDICATED_SLUGS = new Set([
-  "hydra-facial",
-  "anti-aging-facial",
-  "deep-cleansing-facial",
-]);
 
 export function landingDefinitionForService(service: {
   category: string;
@@ -64,8 +60,9 @@ export function landingDefinitionForService(service: {
   if (isHydraFacial(service)) {
     return SERVICE_LANDING_PAGES.find((d) => d.key === "hydra-facial");
   }
+  // Single-service pages match by stable id, slug, or name (a cleared slug must not unlink them).
   for (const def of SERVICE_LANDING_PAGES) {
-    if (def.match.type === "serviceSlugs" && service.slug && def.match.slugs.includes(service.slug)) {
+    if (def.match.type === "service" && matchesServiceIdentity(service, def.match)) {
       return def;
     }
   }
@@ -75,7 +72,7 @@ export function landingDefinitionForService(service: {
   if (service.slug === "basic-facial") {
     return SERVICE_LANDING_PAGES.find((d) => d.key === "facial-west");
   }
-  if (service.category === "facials" && !FACIAL_DEDICATED_SLUGS.has(service.slug)) {
+  if (service.category === "facials") {
     return SERVICE_LANDING_PAGES.find((d) => d.key === "facial-west");
   }
   return undefined;
