@@ -94,48 +94,136 @@ const SERVICE_FALLBACK_TRANSLATIONS: Record<string, Record<Locale, TranslatedSer
       description: "تعبئة رموش الهايبرد للحفاظ على الكثافة والشكل الجذاب."
     }
   },
-  "Volume Set (2D-5D)": {
+  "Soft Volume Set (3D-5D)": {
     en: {
-      name: "Volume Set (2D-5D)",
+      name: "Soft Volume Set (3D-5D)",
       description: "Create a soft, fluffy, and fuller lash look with lightweight multi-dimensional fans."
     },
     es: {
-      name: "Juego de Volumen (2D-5D)",
-      description: "Crea una mirada suave, abundante y esponjosa con abanicos livianos de volumen."
+      name: "Juego de Volumen Suave (3D-5D)",
+      description: "Una mirada suave, esponjosa y más abundante con abanicos ligeros multidimensionales, incluidos estilos YY, W y UU y abanicos prehechos 4D–5D. Cada juego se adapta a la forma de tus ojos."
     },
     tl: {
-      name: "Volume Lash Set (2D-5D)",
-      description: "Mas makapal at fluffy na hitsura ng pilikmata gamit ang magagaan na volume fans."
+      name: "Soft Volume Lash Set (3D-5D)",
+      description: "Malambot, fluffy at mas makapal na pilikmata gamit ang magagaan na multi-dimensional fans, kasama ang YY, W, UU at premade na 4D–5D fans. Iniaangkop ang bawat set sa hugis ng iyong mata."
     },
     pa: {
-      name: "ਵੋਲਿਊਮ ਲੇਸ਼ ਸੈੱਟ (2D-5D)",
-      description: "ਨਰਮ ਅਤੇ ਭਰਪੂਰ ਲੇਸ਼ ਦਿੱਖ ਲਈ।"
+      name: "ਸੌਫਟ ਵੋਲਿਊਮ ਲੇਸ਼ ਸੈੱਟ (3D-5D)",
+      description: "ਹਲਕੇ ਮਲਟੀ-ਡਾਇਮੈਂਸ਼ਨਲ ਫੈਨਾਂ ਨਾਲ ਨਰਮ, ਫੁੱਲੀ ਅਤੇ ਭਰਪੂਰ ਲੇਸ਼ ਦਿੱਖ, ਜਿਸ ਵਿੱਚ YY, W, UU ਅਤੇ 4D–5D ਪ੍ਰੀਮੇਡ ਫੈਨ ਸ਼ਾਮਲ ਹਨ। ਹਰ ਸੈੱਟ ਤੁਹਾਡੀਆਂ ਅੱਖਾਂ ਦੀ ਸ਼ਕਲ ਮੁਤਾਬਕ ਬਣਾਇਆ ਜਾਂਦਾ ਹੈ।"
     },
     ar: {
-      name: "مجموعة الفوليوم (2D-5D)",
-      description: "رموش كثيفة وناعمة وخفيفة الوزن تمنح عينيك حسناً وجاذبية ساحرة."
+      name: "مجموعة الفوليوم الناعم (3D-5D)",
+      description: "إطلالة رموش ناعمة وكثيفة بمراوح خفيفة متعددة الأبعاد، منها أنماط YY وW وUU ومراوح جاهزة 4D–5D. تُصمَّم كل مجموعة لتناسب شكل عينيك."
+    }
+  },
+  "Soft Volume Fill": {
+    en: {
+      name: "Soft Volume Fill",
+      description: "Refresh your volume lash extensions by replacing lashes that have naturally shed."
+    },
+    es: {
+      name: "Relleno de Volumen Suave",
+      description: "Renueva tus extensiones de volumen reemplazando las pestañas que se cayeron de forma natural. Incluye el retiro de las extensiones crecidas, un baño de pestañas y abanicos ligeros nuevos. Se recomienda cada 2–3 semanas, llegando con al menos el 40–50% de tus extensiones; con menos del 40% o más de 4 semanas desde tu última cita, puede requerirse un juego completo."
+    },
+    tl: {
+      name: "Soft Volume Lash Fill",
+      description: "I-refresh ang iyong volume lash extensions sa pagpapalit ng mga pilikmatang natural na nalagas. Kasama ang pagtanggal ng mga humabang extension, lash bath at bagong magagaan na volume fans. Inirerekomenda tuwing 2–3 linggo, na may natitira pang hindi bababa sa 40–50% ng iyong extensions; kung mas mababa sa 40% o lampas 4 na linggo mula sa huling appointment, maaaring kailanganin ang bagong full set."
+    },
+    pa: {
+      name: "ਸੌਫਟ ਵੋਲਿਊਮ ਫਿਲ",
+      description: "ਕੁਦਰਤੀ ਤੌਰ 'ਤੇ ਝੜੀਆਂ ਲੇਸ਼ਿਜ਼ ਦੀ ਥਾਂ ਨਵੀਆਂ ਲਗਾ ਕੇ ਆਪਣੀ ਵੋਲਿਊਮ ਲੇਸ਼ ਐਕਸਟੈਂਸ਼ਨ ਨੂੰ ਤਾਜ਼ਾ ਕਰੋ। ਇਸ ਵਿੱਚ ਵਧੀਆਂ ਐਕਸਟੈਂਸ਼ਨਾਂ ਹਟਾਉਣਾ, ਲੇਸ਼ ਬਾਥ ਅਤੇ ਨਵੇਂ ਹਲਕੇ ਵੋਲਿਊਮ ਫੈਨ ਸ਼ਾਮਲ ਹਨ। ਹਰ 2–3 ਹਫ਼ਤਿਆਂ ਬਾਅਦ ਸਿਫ਼ਾਰਸ਼ ਕੀਤੀ ਜਾਂਦੀ ਹੈ, ਜਦੋਂ ਘੱਟੋ-ਘੱਟ 40–50% ਐਕਸਟੈਂਸ਼ਨਾਂ ਬਾਕੀ ਹੋਣ; 40% ਤੋਂ ਘੱਟ ਜਾਂ ਆਖਰੀ ਮੁਲਾਕਾਤ ਤੋਂ 4 ਹਫ਼ਤਿਆਂ ਤੋਂ ਵੱਧ ਹੋਣ 'ਤੇ ਪੂਰਾ ਸੈੱਟ ਲੋੜੀਂਦਾ ਹੋ ਸਕਦਾ ਹੈ।"
+    },
+    ar: {
+      name: "تعبئة الفوليوم الناعم",
+      description: "جدّدي رموش الفوليوم باستبدال الرموش التي تساقطت طبيعياً لاستعادة مظهرها الكثيف والناعم. تشمل الخدمة إزالة الامتدادات التي نمت، وتنظيف الرموش، وتركيب مراوح فوليوم خفيفة جديدة. يُنصح بها كل 2–3 أسابيع مع بقاء 40–50% على الأقل من الامتدادات؛ وإذا بقي أقل من 40% أو مرّ أكثر من 4 أسابيع على آخر موعد، فقد تحتاجين إلى مجموعة كاملة."
+    }
+  },
+  "Volume Set 6D-10D": {
+    en: {
+      name: "Volume Set 6D-10D",
+      description: "Full, fluffy, and glam with handmade 6D-10D fans on each natural lash."
+    },
+    es: {
+      name: "Juego de Volumen 6D-10D",
+      description: "Pestañas llenas, esponjosas y glam: abanicos hechos a mano de 6D–10D en cada pestaña natural para una línea más oscura y más densidad, con un acabado suave y ligero, sin verse pesadas. Menos natural que el clásico o el volumen suave: es tu juego más atrevido."
+    },
+    tl: {
+      name: "Volume Lash Set (6D-10D)",
+      description: "Puno, fluffy at glam: handmade na 6D–10D fans sa bawat natural na pilikmata para sa mas maitim na lash line at mas makapal na hitsura, nang hindi mabigat. Hindi kasing-natural ng Classic o Soft Volume — ito ang bold at full-glam na set."
+    },
+    pa: {
+      name: "ਵੋਲਿਊਮ ਲੇਸ਼ ਸੈੱਟ (6D-10D)",
+      description: "ਭਰਪੂਰ, ਫੁੱਲੀ ਅਤੇ ਗਲੈਮ: ਹਰ ਕੁਦਰਤੀ ਲੇਸ਼ 'ਤੇ ਹੱਥ ਨਾਲ ਬਣੇ 6D–10D ਫੈਨ, ਗੂੜ੍ਹੀ ਲੇਸ਼ ਲਾਈਨ ਅਤੇ ਵੱਧ ਘਣਤਾ ਲਈ, ਭਾਰੀ ਦਿੱਖ ਤੋਂ ਬਿਨਾਂ। ਕਲਾਸਿਕ ਜਾਂ ਸੌਫਟ ਵੋਲਿਊਮ ਜਿੰਨਾ ਕੁਦਰਤੀ ਨਹੀਂ — ਇਹ ਬੋਲਡ, ਫੁੱਲ-ਗਲੈਮ ਸੈੱਟ ਹੈ।"
+    },
+    ar: {
+      name: "مجموعة الفوليوم 6D-10D",
+      description: "رموش كثيفة وناعمة بإطلالة جريئة: مراوح 6D–10D مصنوعة يدوياً على كل رمش طبيعي لخط رموش أغمق وكثافة أكبر بلمسة ريشية خفيفة دون ثقل. أقل طبيعية من الكلاسيك أو الفوليوم الناعم، فهي مجموعتك الجريئة."
     }
   },
   "Volume Fill": {
     en: {
       name: "Volume Fill",
-      description: "Refill for volume lash set to replace shed fans."
+      description: "Maintain your fluffy volume lashes with a refill that replaces naturally shed extensions."
     },
     es: {
       name: "Relleno de Volumen",
-      description: "Relleno para el juego de volumen para reemplazar los abanicos caídos."
+      description: "Mantén tus pestañas de volumen esponjosas con un relleno: reemplaza las extensiones que se cayeron de forma natural y rellena los huecos para devolver densidad y equilibrio. Llega con al menos el 40–50% de tus extensiones. Solo se rellenan pestañas aplicadas originalmente por Marinelle; ven con las pestañas limpias y sin maquillaje."
     },
     tl: {
       name: "Volume Lash Fill",
-      description: "Retoke para sa volume lash set."
+      description: "Panatilihing fluffy ang iyong volume lashes sa isang retoke: pinapalitan ang mga extension na natural na nalagas at pinupunan ang mga puwang para maibalik ang kapal at balanse. Pumunta nang may natitira pang hindi bababa sa 40–50% ng iyong extensions. Para lamang sa pilikmatang orihinal na ikinabit ni Marinelle; pumunta nang malinis at walang makeup ang pilikmata."
     },
     pa: {
       name: "ਵੋਲਿਊਮ ਫਿਲ",
-      description: "ਵੋਲਿਊਮ ਲੇਸ਼ਿਜ਼ ਲਈ ਰਿਫਿਲ।"
+      description: "ਰਿਫਿਲ ਨਾਲ ਆਪਣੀਆਂ ਵੋਲਿਊਮ ਲੇਸ਼ਿਜ਼ ਨੂੰ ਫੁੱਲੀ ਰੱਖੋ: ਕੁਦਰਤੀ ਤੌਰ 'ਤੇ ਝੜੀਆਂ ਐਕਸਟੈਂਸ਼ਨਾਂ ਬਦਲੀਆਂ ਜਾਂਦੀਆਂ ਹਨ ਅਤੇ ਖਾਲੀ ਥਾਵਾਂ ਭਰੀਆਂ ਜਾਂਦੀਆਂ ਹਨ। ਘੱਟੋ-ਘੱਟ 40–50% ਐਕਸਟੈਂਸ਼ਨਾਂ ਬਾਕੀ ਹੋਣ। ਸਿਰਫ਼ ਮੈਰੀਨੇਲ ਵੱਲੋਂ ਲਗਾਈਆਂ ਲੇਸ਼ਿਜ਼ ਹੀ ਫਿਲ ਲਈ ਯੋਗ ਹਨ; ਸਾਫ਼, ਬਿਨਾਂ ਮੇਕਅੱਪ ਵਾਲੀਆਂ ਲੇਸ਼ਿਜ਼ ਨਾਲ ਆਓ।"
     },
     ar: {
       name: "تعبئة الرموش الفوليوم",
-      description: "تجديد رموش الفوليوم واستبدال الرموش المتساقطة."
+      description: "حافظي على رموش الفوليوم ناعمة وكثيفة بالتعبئة: نستبدل الامتدادات التي تساقطت طبيعياً ونملأ الفراغات لاستعادة الكثافة والتوازن. احضري مع بقاء 40–50% على الأقل من امتداداتك. التعبئة متاحة فقط للرموش التي ركّبتها مارينيل؛ احضري برموش نظيفة وخالية من المكياج."
+    }
+  },
+  "YY Set": {
+    en: {
+      name: "YY Set",
+      description: "Soft, fluffy lashes with a little extra fullness from YY-shaped extensions."
+    },
+    es: {
+      name: "Juego YY",
+      description: "Pestañas suaves y esponjosas con un poco más de densidad. Las extensiones en forma de Y crean un look texturizado y ligero, con más volumen que las clásicas y un acabado natural para el día a día."
+    },
+    tl: {
+      name: "YY Lash Set",
+      description: "Malambot at fluffy na pilikmata na may kaunting dagdag na kapal. Ang YY-shaped extensions ay nagbibigay ng textured at wispy na hitsura — mas makapal kaysa classic pero natural pa rin araw-araw."
+    },
+    pa: {
+      name: "YY ਲੇਸ਼ ਸੈੱਟ",
+      description: "ਥੋੜ੍ਹੀ ਵਾਧੂ ਭਰਪੂਰਤਾ ਨਾਲ ਨਰਮ, ਫੁੱਲੀ ਲੇਸ਼ਿਜ਼। YY ਆਕਾਰ ਦੀਆਂ ਐਕਸਟੈਂਸ਼ਨਾਂ ਟੈਕਸਚਰ ਵਾਲੀ, ਹਲਕੀ ਦਿੱਖ ਦਿੰਦੀਆਂ ਹਨ — ਕਲਾਸਿਕ ਨਾਲੋਂ ਵੱਧ ਵੋਲਿਊਮ, ਪਰ ਰੋਜ਼ਾਨਾ ਲਈ ਕੁਦਰਤੀ।"
+    },
+    ar: {
+      name: "مجموعة رموش YY",
+      description: "رموش ناعمة وكثيفة بلمسة امتلاء إضافية. امتدادات على شكل Y تمنح مظهراً متدرجاً وخفيفاً، بكثافة أكبر من الكلاسيك مع لمسة طبيعية لكل يوم."
+    }
+  },
+  "Lash Removal": {
+    en: {
+      name: "Lash Removal",
+      description: "Gentle, professional removal of lash extensions with a safe cream or gel remover."
+    },
+    es: {
+      name: "Retiro de Pestañas",
+      description: "Retiro profesional y suave de tus extensiones con un removedor en crema o gel que disuelve el adhesivo, sin jalar ni dañar tus pestañas naturales. Ideal si tu set ya creció o necesitas retirar con seguridad el trabajo de otra artista."
+    },
+    tl: {
+      name: "Lash Removal",
+      description: "Maingat at propesyonal na pagtanggal ng iyong lash extensions gamit ang ligtas na cream o gel remover na tumutunaw sa adhesive — walang hila at walang pinsala sa natural mong pilikmata. Mainam kung humaba na ang set mo o kailangang ligtas na tanggalin ang gawa ng ibang artist."
+    },
+    pa: {
+      name: "ਲੇਸ਼ ਰਿਮੂਵਲ",
+      description: "ਸੁਰੱਖਿਅਤ ਕ੍ਰੀਮ ਜਾਂ ਜੈੱਲ ਰਿਮੂਵਰ ਨਾਲ ਲੇਸ਼ ਐਕਸਟੈਂਸ਼ਨਾਂ ਨੂੰ ਨਰਮੀ ਨਾਲ ਪੇਸ਼ੇਵਰ ਤੌਰ 'ਤੇ ਹਟਾਉਣਾ, ਜੋ ਗੂੰਦ ਨੂੰ ਘੋਲ ਦਿੰਦਾ ਹੈ — ਬਿਨਾਂ ਖਿੱਚੇ ਅਤੇ ਕੁਦਰਤੀ ਲੇਸ਼ਿਜ਼ ਨੂੰ ਨੁਕਸਾਨ ਤੋਂ ਬਿਨਾਂ। ਵਧੇ ਹੋਏ ਸੈੱਟ ਜਾਂ ਕਿਸੇ ਹੋਰ ਆਰਟਿਸਟ ਦਾ ਕੰਮ ਸੁਰੱਖਿਅਤ ਹਟਾਉਣ ਲਈ ਵਧੀਆ।"
+    },
+    ar: {
+      name: "إزالة الرموش",
+      description: "إزالة احترافية ولطيفة لامتدادات الرموش بمزيل كريمي أو جل آمن يذيب المادة اللاصقة، دون شد أو إضرار برموشك الطبيعية. مثالية إذا نمت مجموعتك أو احتجتِ إلى إزالة عمل فنانة أخرى بأمان."
     }
   },
   "Lip Neutralization": {
@@ -204,7 +292,7 @@ const SERVICE_FALLBACK_TRANSLATIONS: Record<string, Record<Locale, TranslatedSer
       description: "تقنية تظليل تمنح حواجبك مظهراً ممتلئاً ومحدداً مثل المكياج الناعم."
     }
   },
-  "Hydra Facial": {
+  "Hydro Facial": {
     en: {
       name: "Hydro Facial",
       description: "Deep hydrating facial treatment combining cleansing, extraction, and serum infusion."
@@ -299,36 +387,111 @@ export function displayHydroFacial(text: string): string {
   return text.replace(/HydraFacial/g, "Hydro Facial").replace(/\bhydra facial\b/gi, "Hydro Facial");
 }
 
-export function getLocalizedService(
-  service: {
-    name: string;
-    description: string;
-    nameTranslations?: Record<string, string>;
-    descriptionTranslations?: Record<string, string>;
-  },
-  locale: Locale
-): TranslatedService {
-  // 1. Check database translations
-  const dbName = service.nameTranslations?.[locale];
-  const dbDesc = service.descriptionTranslations?.[locale];
+/**
+ * Stable service ids from the live menu (/api/services), so a rename in the admin keeps its translation.
+ * "Soft Volume Fill" was named "Volume Fill" until Dec 9, 2026; the current "Volume Fill" is a different
+ * ($90, 6D–10D tier) service with its own id, so ids win over names.
+ */
+const SERVICE_TRANSLATION_IDS: Record<string, string> = {
+  "6a6ec8e36bbb26a316fb204d": "Classic Set",
+  "6a6ec8e36bbb26a316fb2060": "Classic Fill",
+  "6a6fd62761dda32cf4b924ee": "Hybrid Set",
+  "6a6fe23c61dda32cf4b924f2": "Hybrid Fill",
+  "6a6fdccb61dda32cf4b924f1": "Soft Volume Set (3D-5D)",
+  "6a6fe50561dda32cf4b924f6": "Soft Volume Fill",
+  "6b13232988824a438def2671": "Volume Set 6D-10D",
+  "6b18df6d5908ffde6e0cc827": "Volume Fill",
+  "6af009f7c5079fd08e16a071": "YY Set",
+  "6b1329f5f6d2bb9a5e3d3d1e": "Lash Removal",
+  "6a70b05fbb6115f32bac5ad6": "Lip Neutralization",
+  "6a735899191b0594eab40f2e": "Lip Blush",
+  "6a6ec8e36bbb26a316fb202c": "Soft Powder Brows",
+  "6a735938191b0594eab40f2f": "Hydro Facial",
+  "6a78d5f781a61e538cb40eb2": "Anti-aging Facial",
+  "6a6ec8e36bbb26a316fb201e": "Basic Facial",
+  "6a6ec8e36bbb26a316fb206a": "Deep Cleansing Facial",
+};
 
+/** Older menu names that still mean the same service. */
+const SERVICE_NAME_ALIASES: Record<string, string> = {
+  "Volume Set (2D-5D)": "Soft Volume Set (3D-5D)",
+  "Hydra Facial": "Hydro Facial",
+  HydraFacial: "Hydro Facial",
+};
+
+/** "Soft Volume Set (3D–5D)" and "soft volume set 3d-5d" compare equal. */
+export function normalizeServiceKey(value: string | undefined): string {
+  return (value || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+const BY_NORMALIZED_NAME: Map<string, string> = (() => {
+  const map = new Map<string, string>();
+  for (const key of Object.keys(SERVICE_FALLBACK_TRANSLATIONS)) map.set(normalizeServiceKey(key), key);
+  for (const [alias, key] of Object.entries(SERVICE_NAME_ALIASES)) map.set(normalizeServiceKey(alias), key);
+  return map;
+})();
+
+type TranslatableService = {
+  _id?: unknown;
+  id?: unknown;
+  name: string;
+  description: string;
+  nameTranslations?: Record<string, string>;
+  descriptionTranslations?: Record<string, string>;
+};
+
+function dictionaryKeyFor(service: Pick<TranslatableService, "_id" | "id" | "name">): string | undefined {
+  for (const raw of [service._id, service.id]) {
+    const id = raw == null ? "" : String(raw);
+    if (id && SERVICE_TRANSLATION_IDS[id]) return SERVICE_TRANSLATION_IDS[id];
+  }
+  return BY_NORMALIZED_NAME.get(normalizeServiceKey(service.name));
+}
+
+/**
+ * A real translation for this locale (admin translation first, then the built-in dictionary),
+ * or undefined when only the English menu text exists. English always uses the live menu text.
+ */
+export function findServiceTranslation(service: TranslatableService, locale: Locale): TranslatedService | undefined {
+  if (locale === "en") return undefined;
+  const dbName = service.nameTranslations?.[locale];
   if (dbName && dbName.trim().length > 0) {
+    const dbDesc = service.descriptionTranslations?.[locale];
+    const key = dictionaryKeyFor(service);
+    const fallbackDesc = key ? SERVICE_FALLBACK_TRANSLATIONS[key]?.[locale]?.description : undefined;
     return {
       name: displayHydroFacial(dbName),
-      description: displayHydroFacial(dbDesc && dbDesc.trim().length > 0 ? dbDesc : service.description),
+      description: displayHydroFacial(
+        dbDesc && dbDesc.trim().length > 0 ? dbDesc : fallbackDesc || service.description
+      ),
     };
   }
+  const key = dictionaryKeyFor(service);
+  const row = key ? SERVICE_FALLBACK_TRANSLATIONS[key]?.[locale] : undefined;
+  if (!row) return undefined;
+  return { name: displayHydroFacial(row.name), description: displayHydroFacial(row.description) };
+}
 
-  // 2. Check fallback dictionary
-  const fallbackMatch = SERVICE_FALLBACK_TRANSLATIONS[service.name];
-  if (fallbackMatch && fallbackMatch[locale]) {
-    const row = fallbackMatch[locale];
-    return { name: displayHydroFacial(row.name), description: displayHydroFacial(row.description) };
+export function getLocalizedService(service: TranslatableService, locale: Locale): TranslatedService {
+  // English: the live menu name and description (an admin-entered English override wins).
+  if (locale === "en") {
+    const enName = service.nameTranslations?.en;
+    const enDesc = service.descriptionTranslations?.en;
+    return {
+      name: displayHydroFacial(enName && enName.trim() ? enName : service.name),
+      description: displayHydroFacial(enDesc && enDesc.trim() ? enDesc : service.description),
+    };
   }
-
-  // 3. Default to the live menu text, with the process name normalized.
-  return {
-    name: displayHydroFacial(service.name),
-    description: displayHydroFacial(service.description),
-  };
+  // Other languages: admin translation, then the dictionary (matched by id, then normalized name),
+  // then the live English text.
+  return (
+    findServiceTranslation(service, locale) || {
+      name: displayHydroFacial(service.name),
+      description: displayHydroFacial(service.description),
+    }
+  );
 }

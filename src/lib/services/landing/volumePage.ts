@@ -5,6 +5,7 @@ import { business, siteUrl } from "@/lib/seo";
 import { formatCheckedDate, volumeLashStudioSetRange, type VolumeStudioRange } from "./volumeCompare";
 import { VOLUME_COPY, wholeDollar } from "./volumeCopy";
 import { pickVolumePair, type VolumeServiceRef } from "./volumeMatch";
+import { findServiceTranslation, getLocalizedService } from "@/lib/i18n/serviceTranslations";
 
 export type VolumePriced = VolumeServiceRef & {
   _id: string;
@@ -102,19 +103,30 @@ export function buildVolumeFaqs(
     const duration = row.durationMin && row.durationMin > 0 ? formatDurationRange([row.durationMin], locale) : "";
     return [label, money(row.priceCents), duration ? `(${duration})` : ""].filter(Boolean).join(" ");
   };
-  const costLines = [line(set, set?.name || c.titleSet), line(fill, fill?.name || c.titleFill)].filter(Boolean);
+  // Service names in the page's language (live menu name in English); prices/durations stay live.
+  const nameOf = (row: VolumePriced | undefined, fallback: string) =>
+    row ? getLocalizedService({ ...row, description: row.description || "" }, locale).name : fallback;
+  const costLines = [line(set, nameOf(set, c.titleSet)), line(fill, nameOf(fill, c.titleFill))].filter(Boolean);
   if (costLines.length) faqs.push({ q: c.costQ, a: c.costA(costLines.join("; ")) });
   const lengthLines = [set, fill]
     .filter((row): row is VolumePriced => !!row && !!row.durationMin && row.durationMin > 0)
-    .map((row) => `${row.name}: ${formatDurationRange([row.durationMin!], locale)}`);
+    .map((row) => `${nameOf(row, row.name)}: ${formatDurationRange([row.durationMin!], locale)}`);
   if (lengthLines.length) faqs.push({ q: c.lengthQ, a: c.lengthA(lengthLines.join(". ") + ".") });
-  const fillDescription = (fill?.description || "").trim();
+  // Quote the fill's menu note in the page's language. English quotes the live menu text; other
+  // languages use the service's translation, and skip the answer rather than mix in English.
+  const fillDescription = (
+    fill
+      ? locale === "en"
+        ? fill.description || ""
+        : findServiceTranslation({ ...fill, description: fill.description || "" }, locale)?.description || ""
+      : ""
+  ).trim();
   if (fillDescription) faqs.push({ q: c.fillQ, a: `${c.fillIntro} ${fillDescription}` });
   if (parkaUrl) faqs.push({ q: c.vsQ, a: c.vsA(parkaUrl) });
   faqs.push({ q: c.prepQ, a: c.prepA });
   const depositBits = [set, fill]
     .filter((row): row is VolumePriced => !!row && !!row.depositCents && row.depositCents > 0)
-    .map((row) => `${row.name} ${money(row.depositCents)}`);
+    .map((row) => `${nameOf(row, row.name)} ${money(row.depositCents)}`);
   if (depositBits.length) faqs.push({ q: c.depositQ, a: c.depositA(depositBits.join("; ") + ".") });
   return faqs;
 }
