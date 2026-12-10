@@ -9,7 +9,7 @@ import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/noti
 import { sendSms, isTwilioConfigured } from "@/lib/sms/twilio";
 import { config } from "@/lib/config";
 import { fillExpiresAt, syncPrepaidFillWithBookingStatus } from "@/lib/booking/prepaidFill";
-import { releaseRedeemedFill } from "@/lib/booking/redeemPrepaidFill";
+import { forfeitRedeemedFill } from "@/lib/booking/redeemPrepaidFill";
 
 const patchSchema = z.object({
   status: z.enum(["held", "confirmed", "cancelled", "completed", "expired"]).optional(),
@@ -59,8 +59,19 @@ export async function PATCH(
     if (body.allowLateReschedule !== undefined) updates.allowLateReschedule = body.allowLateReschedule;
 
     const prepaid = existingBooking.prepaidFill;
-    if (prepaid?.role === "bundle" && prepaid.status !== "redeemed" && prepaid.status !== "void" && body.start) {
+    if (
+      prepaid?.role === "bundle" &&
+      prepaid.status !== "redeemed" &&
+      prepaid.status !== "forfeited" &&
+      prepaid.status !== "void" &&
+      body.start
+    ) {
       updates["prepaidFill.expiresAt"] = fillExpiresAt(new Date(body.start));
+    }
+    const fillWasCancelled =
+      (body.status === "cancelled" || body.status === "expired") && prepaid?.role === "redemption";
+    if (fillWasCancelled) {
+      updates["prepaidFill.status"] = "forfeited";
     }
     if (body.status) {
       const draft = {
@@ -95,11 +106,8 @@ export async function PATCH(
       { new: true },
     ).populate("serviceId");
 
-    if (
-      (body.status === "cancelled" || body.status === "expired") &&
-      existingBooking.prepaidFill?.role === "redemption"
-    ) {
-      await releaseRedeemedFill(existingBooking.prepaidFill.sourceBookingId, existingBooking._id);
+    if (fillWasCancelled) {
+      await forfeitRedeemedFill(existingBooking.prepaidFill?.sourceBookingId, existingBooking._id);
     }
 
     if (isRescheduled && booking) {

@@ -16,8 +16,9 @@ const LABEL: Record<string, string> = {
   pending: "Prepaid fill · awaiting payment",
   available: "Prepaid fill · not redeemed",
   redeemed: "Prepaid fill · redeemed",
+  forfeited: "Prepaid fill · forfeited",
   expired: "Prepaid fill · expired",
-  void: "Prepaid fill · void",
+  void: "Prepaid fill · voided, no refund",
 };
 
 export function PrepaidFillStatus({
@@ -48,7 +49,15 @@ export function PrepaidFillStatus({
       {fill.fillServiceName ? <p className="mt-1 text-sm font-semibold">{fill.fillServiceName}</p> : null}
       {fill.role === "bundle" && expires ? (
         <p className="mt-1 text-xs">
-          {state === "redeemed" ? "Redeemed." : state === "expired" ? `Expired ${expires}.` : `Use by ${expires} (2 weeks from the set).`}
+          {state === "redeemed"
+            ? "Redeemed."
+            : state === "forfeited"
+              ? "The fill was cancelled or missed. This credit cannot be booked again, and nothing is refunded."
+              : state === "void"
+                ? "The set was cancelled or the hold expired. The unused credit is void, and nothing is refunded."
+                : state === "expired"
+                  ? `Expired ${expires}. Nothing is refunded.`
+                  : `Use by ${expires} (2 weeks from the set). Non-refundable.`}
         </p>
       ) : null}
       {fill.role === "redemption" ? <p className="mt-1 text-xs">Covered by a prepaid set + fill. Nothing else is due for this visit.</p> : null}

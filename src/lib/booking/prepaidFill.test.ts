@@ -190,6 +190,7 @@ test("redemption requires an available credit for this client and this fill", ()
   assert.deepEqual(evaluateRedemption(credit({ setStart, status: "pending" }), request), { ok: false, reason: "pending" });
   assert.deepEqual(evaluateRedemption(credit({ setStart, status: "redeemed" }), request), { ok: false, reason: "redeemed" });
   assert.deepEqual(evaluateRedemption(credit({ setStart, status: "void" }), request), { ok: false, reason: "void" });
+  assert.deepEqual(evaluateRedemption(credit({ setStart, status: "forfeited" }), request), { ok: false, reason: "forfeited" });
   assert.deepEqual(evaluateRedemption(credit({ setStart, fillServiceId: VOLUME_FILL }), request), { ok: false, reason: "wrong_service" });
   assert.deepEqual(
     evaluateRedemption(credit({ setStart, guestEmail: "other@example.com", clientId: "client-2" }), request),
@@ -227,6 +228,9 @@ test("classification prefers a usable credit, then explains a missed window, the
 
   const used = classifyPrepaidCredits([credit({ setStart, status: "redeemed" })], request);
   assert.equal(used.state, "none");
+
+  const forfeited = classifyPrepaidCredits([credit({ setStart, status: "forfeited" })], request);
+  assert.equal(forfeited.state, "none");
 });
 
 test("confirmation copy names the fill, the savings, and the two-week expiry", () => {
@@ -247,6 +251,8 @@ test("confirmation copy names the fill, the savings, and the two-week expiry", (
   assert.match(lines.join("\n"), /\$136\.00/);
   assert.match(lines.join("\n"), /2026-06-15T17:00:00.000Z/);
   assert.match(lines.join("\n"), /within 2 weeks/);
+  assert.match(lines.join("\n"), /non-refundable/i);
+  assert.match(lines.join("\n"), /forfeits it/);
   assert.match(lines.join("\n"), /will not be charged again/);
 
   const redeemed = prepaidFillEmailLines(
@@ -261,6 +267,8 @@ test("confirmation copy names the fill, the savings, and the two-week expiry", (
     () => "",
   );
   assert.match(redeemed.join(" "), /Nothing is due today/);
+  assert.match(redeemed.join(" "), /forfeits the credit/);
+  assert.match(redeemed.join(" "), /cannot be booked again/);
 });
 
 test("paying the set unlocks the credit, and cancelling an unused credit voids it", () => {
@@ -292,4 +300,8 @@ test("paying the set unlocks the credit, and cancelling an unused credit voids i
   const fillVisit = { status: "cancelled", prepaidFill: { role: "redemption", status: "redeemed" } };
   syncPrepaidFillWithBookingStatus(fillVisit);
   assert.equal(fillVisit.prepaidFill.status, "redeemed");
+
+  const lost = { status: "cancelled", prepaidFill: { role: "bundle", status: "forfeited" } };
+  syncPrepaidFillWithBookingStatus(lost);
+  assert.equal(lost.prepaidFill.status, "forfeited");
 });

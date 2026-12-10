@@ -44,7 +44,7 @@ export type BundleQuote = {
   percent: number;
 };
 
-export type PrepaidFillStatus = "pending" | "available" | "redeemed" | "void";
+export type PrepaidFillStatus = "pending" | "available" | "redeemed" | "forfeited" | "void";
 export type PrepaidFillDisplayState = PrepaidFillStatus | "expired";
 
 export type CreditView = {
@@ -65,6 +65,7 @@ export type RedeemDecision =
       reason:
         | "pending"
         | "redeemed"
+        | "forfeited"
         | "void"
         | "before_set"
         | "after_expiry"
@@ -176,7 +177,7 @@ export function prepaidFillDisplayState(
   expiresAt: Date | string | null | undefined,
   now: Date = new Date(),
 ): PrepaidFillDisplayState | null {
-  if (status !== "pending" && status !== "available" && status !== "redeemed" && status !== "void") return null;
+  if (status !== "pending" && status !== "available" && status !== "redeemed" && status !== "forfeited" && status !== "void") return null;
   if (status === "available" && expiresAt && new Date(expiresAt).getTime() < now.getTime()) return "expired";
   return status;
 }
@@ -196,6 +197,7 @@ export function evaluateRedemption(
   if (String(credit.fillServiceId) !== String(request.fillServiceId)) return { ok: false, reason: "wrong_service" };
   if (credit.status === "pending") return { ok: false, reason: "pending" };
   if (credit.status === "redeemed") return { ok: false, reason: "redeemed" };
+  if (credit.status === "forfeited") return { ok: false, reason: "forfeited" };
   if (credit.status === "void") return { ok: false, reason: "void" };
   if (request.fillStart.getTime() <= credit.setStart.getTime()) return { ok: false, reason: "before_set" };
   if (request.fillStart.getTime() > credit.expiresAt.getTime()) return { ok: false, reason: "after_expiry" };
@@ -268,6 +270,7 @@ export function prepaidFillEmailLines(
     return [
       "This visit is your prepaid first fill.",
       "You already paid for it with your set. Nothing is due today.",
+      "The prepaid amount is non-refundable. Cancelling this fill forfeits the credit, and it cannot be booked again.",
     ];
   }
   const when = input.expiresAt ? formatWhen(input.expiresAt) : "2 weeks after your set";
@@ -275,12 +278,14 @@ export function prepaidFillEmailLines(
     `Prepaid first fill: ${input.fillServiceName}.`,
     `You save ${formatCad(input.savingsCents)} (20% off the set and fill). Paid today: ${formatCad(input.bundlePriceCents)}.`,
     `Use this fill by ${when}, within 2 weeks of your set.`,
+    "This bundle is non-refundable. Cancelling the fill, or not showing up for the set or the fill, forfeits it.",
   ];
   if (input.state === "pending") lines.push("The prepaid fill is reserved once this payment is confirmed.");
   else if (input.state === "redeemed") lines.push("This prepaid fill has been redeemed.");
+  else if (input.state === "forfeited") lines.push("This prepaid fill was forfeited and cannot be booked again.");
   else if (input.state === "available") lines.push("Book the fill before it expires. You will not be charged again.");
   else if (input.state === "expired") lines.push("This prepaid fill has expired.");
-  else if (input.state === "void") lines.push("This prepaid fill is no longer available.");
+  else if (input.state === "void") lines.push("This prepaid fill was voided with the set. Nothing is refunded.");
   return lines;
 }
 

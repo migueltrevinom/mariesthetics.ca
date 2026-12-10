@@ -74,7 +74,7 @@ export async function POST(
     booking.reminder24hSent = false;
     booking.reminder2hSent = false;
     const prepaid = booking.prepaidFill;
-    if (prepaid?.role === "bundle" && prepaid.status !== "redeemed" && prepaid.status !== "void") {
+    if (prepaid?.role === "bundle" && prepaid.status !== "redeemed" && prepaid.status !== "forfeited" && prepaid.status !== "void") {
       prepaid.expiresAt = fillExpiresAt(newStart);
       booking.markModified("prepaidFill");
     }

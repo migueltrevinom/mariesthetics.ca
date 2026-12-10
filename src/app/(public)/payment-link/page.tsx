@@ -449,8 +449,9 @@ function PaymentLinkContent() {
 							</p>
 							{b.prepaidFill?.role === "bundle" && (
 								<p className="pt-2 text-xs leading-relaxed text-[var(--ink-soft)] text-pretty">
-									Prepaid first fill: {b.prepaidFill.fillServiceName || "your fill"}. Use it within 2 weeks
+									Prepaid first fill: {b.prepaidFill.fillServiceName || "your fill"}. Non-refundable. Use it within 2 weeks
 									{b.prepaidFill.expiresAt ? ` (by ${format(new Date(b.prepaidFill.expiresAt), "MMMM d, yyyy")})` : ""}.
+									{" "}Cancelling the fill forfeits it.
 									{" "}
 									{b.prepaidFill.fillServiceId ? (
 										<Link href={`/book?serviceId=${b.prepaidFill.fillServiceId}`} className="font-semibold text-[#c8a86b] underline">

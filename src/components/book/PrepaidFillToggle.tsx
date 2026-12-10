@@ -51,18 +51,20 @@ export function PrepaidFillToggle({
         />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-[var(--ink)] text-balance">{copy.title}</span>
-          <span className="mt-1 block text-xs text-[var(--ink-soft)] text-pretty">
-            {fillName}
-            {" · "}
-            {checked ? copy.onHint : copy.offHint}
+          <span id={detailId}>
+            <span className="mt-0.5 block text-xs text-[var(--ink-soft)]">{copy.expiry}</span>
+            <span className="mt-1 block text-xs text-[var(--ink-soft)] text-pretty">
+              {fillName}
+              {" · "}
+              {checked ? copy.onHint : copy.offHint}
+            </span>
           </span>
-          <span id={detailId} className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+          <span className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
             <span className="text-[var(--ink-faint)] line-through">{formatCad(listTotalCents)}</span>
             <span className="font-bold text-[var(--ink)]">{formatCad(bundlePriceCents)}</span>
             <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               {copy.save} {formatCad(savingsCents)}
             </span>
-            <span className="text-xs text-[var(--ink-soft)]">{copy.expiry}</span>
           </span>
           {checked && promoBlocked && copy.promoBlocked ? (
             <span className="mt-2 block text-xs text-[var(--ink-soft)]">{copy.promoBlocked}</span>

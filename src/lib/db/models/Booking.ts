@@ -41,7 +41,7 @@ const PrepaidFillSchema = new Schema(
     expiresAt: { type: Date, default: null },
     status: {
       type: String,
-      enum: ["pending", "available", "redeemed", "void"],
+      enum: ["pending", "available", "redeemed", "forfeited", "void"],
       default: "pending",
     },
     redeemedBookingId: { type: Schema.Types.ObjectId, ref: "Booking", default: null },
@@ -100,7 +100,11 @@ export type BookingDoc = InferSchemaType<typeof BookingSchema> & {
   _id: Types.ObjectId;
 };
 
-if (models.Booking && (!models.Booking.schema.paths.source || !models.Booking.schema.paths.prepaidFill)) {
+const prepaidFillStatusEnum = (models.Booking?.schema.path("prepaidFill.status")?.options?.enum ?? []) as string[];
+if (
+  models.Booking &&
+  (!models.Booking.schema.paths.source || !models.Booking.schema.paths.prepaidFill || !prepaidFillStatusEnum.includes("forfeited"))
+) {
   delete (models as { Booking?: unknown }).Booking;
 }
 

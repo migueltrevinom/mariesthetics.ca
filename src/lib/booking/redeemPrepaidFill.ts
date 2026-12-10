@@ -48,8 +48,11 @@ export async function linkRedeemedFill(sourceBookingId: unknown, fillBookingId: 
   );
 }
 
-/** Give the credit back when the fill appointment is cancelled before it is kept. */
-export async function releaseRedeemedFill(sourceBookingId: unknown, fillBookingId: unknown) {
+/**
+ * Cancelling the fill uses up the credit. It is not returned, and the prepaid amount is not refunded.
+ * A failed booking that never linked a fill appointment still uses releaseUnlinkedClaim.
+ */
+export async function forfeitRedeemedFill(sourceBookingId: unknown, fillBookingId: unknown) {
   if (!sourceBookingId || !fillBookingId) return;
   await Booking.updateOne(
     {
@@ -57,9 +60,7 @@ export async function releaseRedeemedFill(sourceBookingId: unknown, fillBookingI
       "prepaidFill.status": "redeemed",
       "prepaidFill.redeemedBookingId": fillBookingId,
     },
-    {
-      $set: { "prepaidFill.status": "available", "prepaidFill.redeemedAt": null, "prepaidFill.redeemedBookingId": null },
-    },
+    { $set: { "prepaidFill.status": "forfeited" } },
   );
 }
 
