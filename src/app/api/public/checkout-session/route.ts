@@ -4,6 +4,7 @@ import { StripePaymentLink } from "@/lib/db/models/StripePaymentLink";
 import { getStripe } from "@/lib/payments/stripe";
 import { Booking, Payment } from "@/lib/db/models";
 import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/notifications";
+import { syncPrepaidFillWithBookingStatus } from "@/lib/booking/prepaidFill";
 import "@/lib/db/models/Service";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,10 @@ async function syncBookingOnPaidSession(bookingId: string, amountPaid: number, k
 	if (currentBooking.status === "held") {
 		currentBooking.status = "confirmed";
 		currentBooking.holdExpiresAt = null;
+		updated = true;
+	}
+
+	if (syncPrepaidFillWithBookingStatus(currentBooking)) {
 		updated = true;
 	}
 
@@ -233,9 +238,14 @@ export async function GET(req: Request) {
 			(kind === "deposit" ? booking?.paymentSummary?.depositCents : 0) ||
 			0;
 		const serviceName = serviceObj?.name as string | undefined;
+		const prepaid = booking?.prepaidFill?.role === "bundle" || booking?.prepaidFill?.role === "redemption" ? booking.prepaidFill : null;
 		const description =
 			link?.description ||
-			(kind === "balance"
+			(prepaid?.role === "bundle"
+				? `${serviceName || "Lash set"} + ${prepaid.fillServiceName || "first fill"} — paid in full`
+				: prepaid?.role === "redemption"
+					? `${serviceName || "Lash fill"} — prepaid fill`
+					: kind === "balance"
 				? serviceName
 					? `${serviceName} — Remaining Balance`
 					: "Remaining Balance"
@@ -285,6 +295,17 @@ export async function GET(req: Request) {
 						depositCents: booking.paymentSummary?.depositCents || 0,
 						paidCents: booking.paymentSummary?.paidCents || 0,
 						balanceDueCents: booking.paymentSummary?.balanceDueCents || 0,
+						prepaidFill: prepaid
+							? {
+									role: prepaid.role,
+									fillServiceId: prepaid.fillServiceId ? String(prepaid.fillServiceId) : "",
+									fillServiceName: prepaid.fillServiceName || "",
+									status: prepaid.status || "",
+									expiresAt: prepaid.expiresAt ? new Date(prepaid.expiresAt).toISOString() : null,
+									bundlePriceCents: prepaid.bundlePriceCents || 0,
+									savingsCents: prepaid.discountCents || 0,
+								}
+							: null,
 					}
 				: null,
 			provider: {

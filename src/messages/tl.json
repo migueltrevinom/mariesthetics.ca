@@ -146,7 +146,31 @@
     "heardTikTok": "TikTok",
     "heardFriend": "Kaibigan o pamilya",
     "heardPickleball": "Pickleball / nagkakilala nang personal",
-    "heardWalkedBy": "Nadaanan / iba pa"
+    "heardWalkedBy": "Nadaanan / iba pa",
+    "prepaidFill": {
+      "title": "Idagdag ang unang fill, prepaid · tipid 20%",
+      "offHint": "Opsyonal. Ang set ay naka-book pa rin sa karaniwang deposit.",
+      "onHint": "Bayaran nang sabay ang set at ang unang fill, ngayon.",
+      "save": "Matitipid mo",
+      "expiry": "Hindi maibabalik · gamitin sa 2 linggo",
+      "dueToday": "Babayaran ngayon",
+      "paidInFull": "Bayad nang buo ngayon",
+      "studioBalance": "Walang babayaran sa studio",
+      "setAndFill": "Set + fill",
+      "balanceLabel": "Balanse sa studio",
+      "payFull": "Bayaran nang buo at kumpirmahin",
+      "continue": "Magpatuloy sa bayad →",
+      "promoBlocked": "Hindi puwedeng isama ang promo code o gift card sa bundle na ito.",
+      "policy": "Ang buong bundle ang sisingilin ngayon, sa halip na deposit, at hindi na maibabalik. Gamitin ang fill sa loob ng 2 linggo mula sa set. Kapag kinansela ang fill, o hindi ka dumating, mawawala ito.",
+      "redeemTitle": "Sakop ng prepaid na unang fill ang visit na ito",
+      "redeemBody": "Walang babayaran ngayon. Ginagamit nito ang fill na nabayaran mo na.",
+      "redeemUse": "Gamitin ang prepaid fill ko",
+      "redeemOutside": "Lampas sa 2 linggo ang oras na ito, kaya ang karaniwang deposit ang gagamitin.",
+      "redeemBefore": "Dapat pagkatapos ng set ang fill. Masyadong maaga ito, kaya ang karaniwang deposit ang gagamitin.",
+      "redeemPending": "Magbubukas ang prepaid fill kapag nakumpirma na ang bayad sa set. Karaniwang deposit muna ang visit na ito.",
+      "redeemConfirm": "Kumpirmahin ang prepaid fill",
+      "etransferBundle": "Ipadala ang buong prepaid na halaga sa"
+    }
   },
   "giftCardsPage": {
     "eyebrow": "Digital Certificates at Vouchers",

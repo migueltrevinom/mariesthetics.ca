@@ -5,6 +5,37 @@ import { formatCad } from "@/lib/money";
 import { config } from "@/lib/config";
 import { generateIcsContent } from "@/lib/calendar/ics";
 import { sendEmail } from "@/lib/mailgun";
+import { prepaidFillDisplayState, prepaidFillEmailLines } from "@/lib/booking/prepaidFill";
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function prepaidFillFacts(booking: {
+  prepaidFill?: {
+    role?: string;
+    fillServiceName?: string;
+    expiresAt?: Date | string | null;
+    discountCents?: number;
+    bundlePriceCents?: number;
+    status?: string;
+  } | null;
+}) {
+  const fill = booking.prepaidFill;
+  if (!fill || (fill.role !== "bundle" && fill.role !== "redemption")) return null;
+  return {
+    role: fill.role as "bundle" | "redemption",
+    fillServiceName: String(fill.fillServiceName || "first fill"),
+    expiresAt: fill.expiresAt ? new Date(fill.expiresAt) : null,
+    savingsCents: Number(fill.discountCents || 0),
+    bundlePriceCents: Number(fill.bundlePriceCents || 0),
+    state: prepaidFillDisplayState(fill.status, fill.expiresAt),
+  };
+}
 
 export interface AdminNotificationOptions {
   bookingId: string;
@@ -75,6 +106,8 @@ export async function notifyAdminsOfBooking(options: AdminNotificationOptions): 
     const balanceDueFormatted = formatCad(
       summary.balanceDueCents ?? Math.max(0, (summary.totalCents || 0) - (summary.paidCents || 0))
     );
+    const prepaidLines = prepaidFillEmailLines(prepaidFillFacts(booking), (date) => format(date, "EEEE, MMMM d, yyyy 'at' h:mm a"));
+    const bundle = booking.prepaidFill?.role === "bundle" ? booking.prepaidFill : null;
 
     let eventTitle = "";
     let statusBadgeText = (booking.status || "held").toUpperCase();
@@ -160,6 +193,9 @@ export async function notifyAdminsOfBooking(options: AdminNotificationOptions): 
           paidToDateFormatted,
           balanceDueFormatted,
           notes: booking.notes || "",
+          prepaidFillLines: prepaidLines,
+          amountDueLabel: bundle ? "Paid Upfront (Set + Fill)" : "",
+          collectedLabel: bundle ? "Collected Today" : "",
         },
         attachment: {
           filename: `booking-${booking.guest?.name || "client"}.ics`.toLowerCase().replace(/\s+/g, "-"),
@@ -248,6 +284,8 @@ export async function notifyClientOfBooking(
     const isConfirmed = booking.status === "confirmed" || booking.status === "completed";
     const isHeld = booking.status === "held";
     const isFullyCovered = totalCents > 0 && totalCents <= discountCents;
+    const prepaidFacts = prepaidFillFacts(booking);
+    const prepaidFillLines = prepaidFillEmailLines(prepaidFacts, (date) => format(date, "EEEE, MMMM d, yyyy 'at' h:mm a"));
     const isBalance = kind === "balance";
     const clientName = booking.guest?.name || (booking.clientId as any)?.name || "Valued Client";
 
@@ -288,6 +326,26 @@ export async function notifyClientOfBooking(
       paidLineFormatted = formatCad(chargeCents ?? 0);
       subject = `Payment Receipt — ${serviceName}`;
       statusIntro = `Your payment has been received and applied to your booking.`;
+    } else if (prepaidFacts?.role === "redemption") {
+      paidLineLabel = "Prepaid Fill";
+      paidLineFormatted = "$0.00 (already paid with your set)";
+      subject = `Appointment Confirmed: ${serviceName} on ${formattedDate}`;
+      statusIntro = `Your <strong style="color: #f3efe6;">${escapeHtml(serviceName)}</strong> uses the first fill you prepaid with your set. Nothing is due today.`;
+    } else if (prepaidFacts?.role === "bundle" && isConfirmed) {
+      paidLineLabel = "Paid in Full Today";
+      paidLineFormatted = formatCad(prepaidFacts.bundlePriceCents || chargeCents || paidCents);
+      subject = `Appointment Confirmed: ${serviceName} on ${formattedDate}`;
+      statusIntro = `Your reservation for <strong style="color: #f3efe6;">${escapeHtml(serviceName)}</strong> is confirmed, with a prepaid first fill (${escapeHtml(prepaidFacts.fillServiceName)}). Use it within 2 weeks of this appointment. Nothing is due at the studio for the set or that fill.`;
+    } else if (prepaidFacts?.role === "bundle" && isHeld && booking.depositMethod === "etransfer") {
+      paidLineLabel = "Bundle Due (Interac e-Transfer)";
+      paidLineFormatted = formatCad(prepaidFacts.bundlePriceCents || depositCents);
+      subject = `Reservation Held: ${serviceName} on ${formattedDate}`;
+      statusIntro = `Your reservation for <strong style="color: #f3efe6;">${escapeHtml(serviceName)}</strong> and a prepaid first fill is held for 2 hours. Send <strong style="color: #c8a86b;">${formatCad(prepaidFacts.bundlePriceCents || depositCents)}</strong> by Interac e-Transfer to <strong style="color: #c8a86b;">mari@mariesthetics.ca</strong>. Use the fill within 2 weeks of the set.`;
+    } else if (prepaidFacts?.role === "bundle" && isHeld) {
+      paidLineLabel = "Bundle Due Today";
+      paidLineFormatted = formatCad(prepaidFacts.bundlePriceCents || depositCents);
+      subject = `Reservation Details: ${serviceName} on ${formattedDate}`;
+      statusIntro = `Your set and first fill are reserved together. Paying the full bundle confirms the appointment. Use the fill within 2 weeks of the set.`;
     } else if (isFullyCovered) {
       paidLineLabel = "Covered by Gift Certificate";
       paidLineFormatted = "$0.00 (100% Covered)";
@@ -305,9 +363,12 @@ export async function notifyClientOfBooking(
       statusIntro = `Your reservation for <strong style="color: #f3efe6;">${serviceName}</strong> is awaiting deposit confirmation to lock your appointment slot.`;
     }
 
-    const paymentLines = isBalance
-      ? `Deposit Paid: ${depositPaidFormatted}\nRemaining Balance Paid: ${paidLineFormatted}\nPaid to Date: ${paidToDateFormatted}\nBalance Due: ${balanceDueFormatted}`
-      : `Deposit: ${paidLineFormatted}\nBalance Due at Studio: ${balanceDueFormatted}`;
+    const paymentLines = [
+      isBalance
+        ? `Deposit Paid: ${depositPaidFormatted}\nRemaining Balance Paid: ${paidLineFormatted}\nPaid to Date: ${paidToDateFormatted}\nBalance Due: ${balanceDueFormatted}`
+        : `Deposit: ${paidLineFormatted}\nBalance Due at Studio: ${balanceDueFormatted}`,
+      prepaidFillLines.length ? `\n${prepaidFillLines.join("\n")}` : "",
+    ].join("");
 
     const studioAddress = config.studioAddress;
 
@@ -342,6 +403,7 @@ export async function notifyClientOfBooking(
         paidToDateFormatted,
         balanceDueFormatted,
         statusIntro,
+        prepaidFillLines,
       },
       attachment: {
         filename: `appointment-${serviceName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.ics`,

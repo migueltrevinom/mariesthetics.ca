@@ -4,6 +4,7 @@ import { connectDb } from "@/lib/db/connect";
 import { Booking, Payment } from "@/lib/db/models";
 import { AuthError, requireManager } from "@/lib/auth/jwt";
 import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/notifications";
+import { syncPrepaidFillWithBookingStatus } from "@/lib/booking/prepaidFill";
 
 const bodySchema = z.object({
   approve: z.boolean(),
@@ -60,6 +61,7 @@ export async function POST(
         booking.paymentSummary = summary;
       }
 
+      syncPrepaidFillWithBookingStatus(booking);
       await booking.save();
       void notifyAdminsOfBooking({
         bookingId: String(booking._id),
@@ -73,6 +75,7 @@ export async function POST(
     }
 
     booking.status = "cancelled";
+    syncPrepaidFillWithBookingStatus(booking);
     await booking.save();
     await Payment.updateMany(
       { bookingId: booking._id, status: "pending" },

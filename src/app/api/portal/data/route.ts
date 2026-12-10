@@ -287,6 +287,15 @@ async function handleGetPortalData(_req: Request, session: SessionPayload): Prom
           },
           etransferProofUrl: b.etransferProofUrl || "",
           createdAt: b.createdAt,
+          prepaidFill: b.prepaidFill?.role
+            ? {
+                role: String(b.prepaidFill.role),
+                fillServiceId: b.prepaidFill.fillServiceId ? String(b.prepaidFill.fillServiceId) : "",
+                fillServiceName: String(b.prepaidFill.fillServiceName || ""),
+                status: String(b.prepaidFill.status || ""),
+                expiresAt: b.prepaidFill.expiresAt ? new Date(b.prepaidFill.expiresAt).toISOString() : null,
+              }
+            : null,
         };
       })
     );

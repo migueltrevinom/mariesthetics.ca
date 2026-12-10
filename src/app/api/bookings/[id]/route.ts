@@ -8,6 +8,8 @@ import { assertSlotFree } from "@/lib/booking/availability";
 import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/notifications";
 import { sendSms, isTwilioConfigured } from "@/lib/sms/twilio";
 import { config } from "@/lib/config";
+import { fillExpiresAt, syncPrepaidFillWithBookingStatus } from "@/lib/booking/prepaidFill";
+import { forfeitRedeemedFill } from "@/lib/booking/redeemPrepaidFill";
 
 const patchSchema = z.object({
   status: z.enum(["held", "confirmed", "cancelled", "completed", "expired"]).optional(),
@@ -56,6 +58,31 @@ export async function PATCH(
     if (body.notes !== undefined) updates.notes = body.notes;
     if (body.allowLateReschedule !== undefined) updates.allowLateReschedule = body.allowLateReschedule;
 
+    const prepaid = existingBooking.prepaidFill;
+    if (
+      prepaid?.role === "bundle" &&
+      prepaid.status !== "redeemed" &&
+      prepaid.status !== "forfeited" &&
+      prepaid.status !== "void" &&
+      body.start
+    ) {
+      updates["prepaidFill.expiresAt"] = fillExpiresAt(new Date(body.start));
+    }
+    const fillWasCancelled =
+      (body.status === "cancelled" || body.status === "expired") && prepaid?.role === "redemption";
+    if (fillWasCancelled) {
+      updates["prepaidFill.status"] = "forfeited";
+    }
+    if (body.status) {
+      const draft = {
+        status: body.status,
+        prepaidFill: prepaid ? { role: prepaid.role, status: prepaid.status } : null,
+      };
+      if (syncPrepaidFillWithBookingStatus(draft)) {
+        updates["prepaidFill.status"] = draft.prepaidFill?.status;
+      }
+    }
+
     if (body.start) {
       const newStart = new Date(body.start);
       const service = await Service.findById(existingBooking.serviceId?._id || existingBooking.serviceId);
@@ -78,6 +105,10 @@ export async function PATCH(
       { $set: updates },
       { new: true },
     ).populate("serviceId");
+
+    if (fillWasCancelled) {
+      await forfeitRedeemedFill(existingBooking.prepaidFill?.sourceBookingId, existingBooking._id);
+    }
 
     if (isRescheduled && booking) {
       // Trigger Mailgun updated appointment notifications
