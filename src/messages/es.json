@@ -146,7 +146,31 @@
     "heardTikTok": "TikTok",
     "heardFriend": "Amigo o familiar",
     "heardPickleball": "Pickleball / nos conocimos en persona",
-    "heardWalkedBy": "Pasé por aquí / otro"
+    "heardWalkedBy": "Pasé por aquí / otro",
+    "prepaidFill": {
+      "title": "Agrega tu primer relleno, prepagado · ahorra 20%",
+      "offHint": "Opcional. Tu set se reserva con el depósito de siempre.",
+      "onHint": "Paga el set y tu primer relleno juntos, hoy.",
+      "save": "Ahorras",
+      "expiry": "Úsalo dentro de 2 semanas de tu set",
+      "dueToday": "A pagar hoy",
+      "paidInFull": "Pagado por completo hoy",
+      "studioBalance": "Nada que pagar en el estudio",
+      "setAndFill": "Set + relleno",
+      "balanceLabel": "Saldo en el estudio",
+      "payFull": "Pagar el total y confirmar",
+      "continue": "Continuar al pago →",
+      "promoBlocked": "Los códigos y las tarjetas de regalo no se combinan con este paquete.",
+      "policy": "Hoy se cobra el paquete completo, en lugar del depósito. Tu primer relleno está prepagado y debes usarlo dentro de 2 semanas de este set.",
+      "redeemTitle": "Tu primer relleno prepagado aplica",
+      "redeemBody": "Hoy no pagas nada. Esta visita usa el relleno que ya pagaste.",
+      "redeemUse": "Usar mi relleno prepagado",
+      "redeemOutside": "Este horario está fuera de las 2 semanas, así que aplica el depósito de siempre.",
+      "redeemBefore": "El relleno tiene que ser después de tu set. Este horario es muy pronto, así que aplica el depósito de siempre.",
+      "redeemPending": "Tu relleno prepagado se activa cuando se confirme el pago del set. Esta visita usa el depósito de siempre.",
+      "redeemConfirm": "Confirmar relleno prepagado",
+      "etransferBundle": "Envía el monto prepagado completo a"
+    }
   },
   "giftCardsPage": {
     "eyebrow": "Certificados y Vales Digitales",

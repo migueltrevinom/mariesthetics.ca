@@ -23,6 +23,34 @@ const PaymentSummarySchema = new Schema(
   { _id: false },
 );
 
+/**
+ * Set + first fill bundle.
+ * role "bundle" lives on the set booking and is the prepaid credit.
+ * role "redemption" lives on the later fill booking that used that credit.
+ */
+const PrepaidFillSchema = new Schema(
+  {
+    role: { type: String, enum: ["bundle", "redemption"], required: true },
+    fillServiceId: { type: Schema.Types.ObjectId, ref: "Service", required: true },
+    fillServiceName: { type: String, default: "" },
+    setPriceCents: { type: Number, default: 0 },
+    fillPriceCents: { type: Number, default: 0 },
+    listTotalCents: { type: Number, default: 0 },
+    discountCents: { type: Number, default: 0 },
+    bundlePriceCents: { type: Number, default: 0 },
+    expiresAt: { type: Date, default: null },
+    status: {
+      type: String,
+      enum: ["pending", "available", "redeemed", "void"],
+      default: "pending",
+    },
+    redeemedBookingId: { type: Schema.Types.ObjectId, ref: "Booking", default: null },
+    redeemedAt: { type: Date, default: null },
+    sourceBookingId: { type: Schema.Types.ObjectId, ref: "Booking", default: null },
+  },
+  { _id: false },
+);
+
 const BookingSchema = new Schema(
   {
     clientId: { type: Schema.Types.ObjectId, ref: "Client", default: null },
@@ -59,17 +87,20 @@ const BookingSchema = new Schema(
     allowLateReschedule: { type: Boolean, default: false },
     /** How this booking was acquired. Absent on bookings created before attribution shipped. */
     source: { type: BookingSourceSchema },
+    /** Absent unless the client prepaid a first fill, or this visit redeems one. */
+    prepaidFill: { type: PrepaidFillSchema },
   },
   { timestamps: true },
 );
 
 BookingSchema.index({ start: 1, end: 1, status: 1 });
+BookingSchema.index({ "guest.email": 1, "prepaidFill.fillServiceId": 1, "prepaidFill.status": 1 });
 
 export type BookingDoc = InferSchemaType<typeof BookingSchema> & {
   _id: Types.ObjectId;
 };
 
-if (models.Booking && !models.Booking.schema.paths.source) {
+if (models.Booking && (!models.Booking.schema.paths.source || !models.Booking.schema.paths.prepaidFill)) {
   delete (models as { Booking?: unknown }).Booking;
 }
 

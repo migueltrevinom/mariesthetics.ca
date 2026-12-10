@@ -22,6 +22,15 @@ interface BookingDetails {
 	depositCents: number;
 	paidCents: number;
 	balanceDueCents: number;
+	prepaidFill?: {
+		role: string;
+		fillServiceId?: string;
+		fillServiceName?: string;
+		status?: string;
+		expiresAt?: string | null;
+		bundlePriceCents?: number;
+		savingsCents?: number;
+	} | null;
 }
 
 interface ReceiptData {
@@ -319,13 +328,17 @@ function PaymentLinkContent() {
 	const paymentKind = data.receipt.kind || "deposit";
 	const isBalance = paymentKind === "balance";
 	const isDeposit = paymentKind === "deposit";
-	const paidTodayLabel = isBalance
-		? "Remaining Balance Paid"
-		: paymentKind === "tip"
-			? "Tip Paid Today"
-			: paymentKind === "custom"
-				? "Paid Today"
-				: "Deposit Paid Today";
+	const paidTodayLabel = b?.prepaidFill?.role === "bundle"
+		? "Paid in Full Today"
+		: b?.prepaidFill?.role === "redemption"
+			? "Prepaid Fill"
+			: isBalance
+				? "Remaining Balance Paid"
+				: paymentKind === "tip"
+					? "Tip Paid Today"
+					: paymentKind === "custom"
+						? "Paid Today"
+						: "Deposit Paid Today";
 	const calendarDescription = b
 		? `Appointment for ${b.serviceName} at Mari Esthetics.\n\n${calendarPaymentLines(paymentKind, b, data.receipt.amountCents)}`
 		: "";
@@ -366,9 +379,13 @@ function PaymentLinkContent() {
 							<p className="mt-1 text-xs text-[var(--ink-soft)]">
 								{isBalance
 									? "Your remaining balance has been paid and your appointment is confirmed."
-									: b && isDeposit
-										? "Your deposit payment has been processed and your appointment slot is secured."
-										: "Your payment has been securely processed. Thank you!"}
+									: b?.prepaidFill?.role === "bundle"
+										? "Your set and first fill are paid in full. Book the fill within 2 weeks of this appointment."
+										: b?.prepaidFill?.role === "redemption"
+											? "This fill was already paid with your set. Nothing else is due."
+											: b && isDeposit
+												? "Your deposit payment has been processed and your appointment slot is secured."
+												: "Your payment has been securely processed. Thank you!"}
 							</p>
 						</>
 					) : (
@@ -430,6 +447,23 @@ function PaymentLinkContent() {
 							<p className="text-sm font-bold text-[#9e762c] dark:text-[#e2c78c] font-mono">
 								{format(bookingStartDate, "EEEE, MMMM d, yyyy")} at {format(bookingStartDate, "h:mm a")}
 							</p>
+							{b.prepaidFill?.role === "bundle" && (
+								<p className="pt-2 text-xs leading-relaxed text-[var(--ink-soft)] text-pretty">
+									Prepaid first fill: {b.prepaidFill.fillServiceName || "your fill"}. Use it within 2 weeks
+									{b.prepaidFill.expiresAt ? ` (by ${format(new Date(b.prepaidFill.expiresAt), "MMMM d, yyyy")})` : ""}.
+									{" "}
+									{b.prepaidFill.fillServiceId ? (
+										<Link href={`/book?serviceId=${b.prepaidFill.fillServiceId}`} className="font-semibold text-[#c8a86b] underline">
+											Book the fill
+										</Link>
+									) : null}
+								</p>
+							)}
+							{b.prepaidFill?.role === "redemption" && (
+								<p className="pt-2 text-xs leading-relaxed text-[var(--ink-soft)] text-pretty">
+									This visit redeems your prepaid first fill. Nothing else is due.
+								</p>
+							)}
 							<p className="text-xs text-[var(--ink-soft)] pt-1 flex items-center gap-1">
 								<span>📍 Studio:</span>
 								<a

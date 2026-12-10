@@ -7,6 +7,7 @@ import { assertSlotFree } from "@/lib/booking/availability";
 import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/notifications";
 import { sendSms, isTwilioConfigured } from "@/lib/sms/twilio";
 import { config } from "@/lib/config";
+import { fillExpiresAt } from "@/lib/booking/prepaidFill";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +73,11 @@ export async function POST(
     booking.end = newEnd;
     booking.reminder24hSent = false;
     booking.reminder2hSent = false;
+    const prepaid = booking.prepaidFill;
+    if (prepaid?.role === "bundle" && prepaid.status !== "redeemed" && prepaid.status !== "void") {
+      prepaid.expiresAt = fillExpiresAt(newStart);
+      booking.markModified("prepaidFill");
+    }
     await booking.save();
 
     // Trigger Mailgun updated email notifications

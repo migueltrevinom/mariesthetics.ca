@@ -149,6 +149,17 @@ export default async function AdminBookingsPage() {
                           From {String(b.source.channel)}
                         </p>
                       ) : null}
+                      {b.prepaidFill?.role === "bundle" ? (
+                        <p className="text-[10px] text-[#c8a86b] mt-1.5">
+                          Prepaid fill
+                          {b.prepaidFill.fillServiceName ? `: ${String(b.prepaidFill.fillServiceName)}` : ""}
+                          {" · "}
+                          {String(b.prepaidFill.status || "pending")}
+                          {b.prepaidFill.expiresAt
+                            ? ` · use by ${format(new Date(b.prepaidFill.expiresAt), "MMM d")}`
+                            : ""}
+                        </p>
+                      ) : null}
                       {Boolean(b.etransferNote) && (
                         <div className="mt-2 text-[10px] border border-[#9dceb8]/20 bg-[#9dceb8]/5 px-2.5 py-1.5 rounded-lg text-[#9dceb8] font-mono leading-normal break-all">
                           Proof note: {String(b.etransferNote)}
