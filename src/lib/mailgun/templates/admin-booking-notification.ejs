@@ -103,7 +103,7 @@
                 <% if (typeof depositRequiredFormatted !== 'undefined') { %>
                 <tr>
                   <td style="padding-bottom: 8px; font-size: 13px; color: rgba(243, 239, 230, 0.7);">
-                    Deposit Required:
+                    <%= typeof amountDueLabel !== 'undefined' && amountDueLabel ? amountDueLabel : 'Deposit Required' %>:
                   </td>
                   <td align="right" style="padding-bottom: 8px; font-size: 13px; font-weight: 600; color: #f3efe6;">
                     <%= depositRequiredFormatted %>
@@ -112,7 +112,7 @@
                 <% } %>
                 <tr>
                   <td style="padding-bottom: 8px; font-size: 13px; color: #c8a86b; font-weight: 700;">
-                    Deposit Collected (Paid):
+                    <%= typeof collectedLabel !== 'undefined' && collectedLabel ? collectedLabel : 'Deposit Collected (Paid)' %>:
                   </td>
                   <td align="right" style="padding-bottom: 8px; font-size: 14px; font-weight: 700; color: <%= typeof statusBadgeColor !== 'undefined' ? statusBadgeColor : '#c8a86b' %>;">
                     <%= depositPaidFormatted %>
@@ -147,6 +147,21 @@
                   </td>
                 </tr>
               </table>
+
+              <% if (typeof prepaidFillLines !== 'undefined' && prepaidFillLines && prepaidFillLines.length) { %>
+              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: rgba(200, 168, 107, 0.08); border: 1px solid rgba(200, 168, 107, 0.35); border-radius: 12px; margin-bottom: 20px; padding: 16px 20px;">
+                <tr>
+                  <td>
+                    <p style="margin: 0 0 8px 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.15em; color: #c8a86b; font-weight: 700;">
+                      Prepaid first fill
+                    </p>
+                    <% prepaidFillLines.forEach(function(line) { %>
+                    <p style="margin: 0 0 6px 0; font-size: 13px; color: #f3efe6;"><%= line %></p>
+                    <% }); %>
+                  </td>
+                </tr>
+              </table>
+              <% } %>
 
               <% if (notes) { %>
               <!-- Notes Box -->

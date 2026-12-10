@@ -18,6 +18,7 @@ import {
   isToday,
 } from "date-fns";
 import { formatCad } from "@/lib/money";
+import { PrepaidFillStatus } from "@/components/admin/PrepaidFillStatus";
 import { getFastIpfsUrl } from "@/lib/ipfs";
 import { LuxuryInvoiceReceipt } from "@/components/invoice/LuxuryInvoiceReceipt";
 import { ConfettiEffect } from "@/components/ui/ConfettiEffect";
@@ -63,6 +64,13 @@ interface AppointmentItem {
     balanceDueCents: number;
   };
   hasPendingBalance?: boolean;
+  prepaidFill?: {
+    role: string;
+    fillServiceId?: string;
+    fillServiceName?: string;
+    status?: string;
+    expiresAt?: string | null;
+  } | null;
 }
 
 interface PaymentItem {
@@ -782,6 +790,17 @@ export function ClientDashboard({ initialSessionName }: { initialSessionName: st
                                 </div>
                               )}
                             </div>
+
+                            {b.prepaidFill?.role ? (
+                              <PrepaidFillStatus
+                                fill={b.prepaidFill}
+                                bookHref={
+                                  b.prepaidFill.role === "bundle" && b.prepaidFill.fillServiceId
+                                    ? `/book?serviceId=${b.prepaidFill.fillServiceId}`
+                                    : undefined
+                                }
+                              />
+                            ) : null}
 
                             {/* Actions Toolbar */}
                             <div className="pt-4 border-t border-[var(--line-soft)] space-y-2.5">

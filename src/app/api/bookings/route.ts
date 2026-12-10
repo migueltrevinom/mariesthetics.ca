@@ -14,12 +14,16 @@ import { AuthError, getSession, requireManager } from "@/lib/auth/jwt";
 import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/notifications";
 import { findOrCreateClientForGuest } from "@/lib/booking/clientResolver";
 import { mapCouponDocToRecord, validateCouponForBooking } from "@/lib/couponEligibility";
+import { bundlePaymentSummary, fillExpiresAt, resolveBundle } from "@/lib/booking/prepaidFill";
+import { claimPrepaidFillCredit, linkRedeemedFill, releaseUnlinkedClaim } from "@/lib/booking/redeemPrepaidFill";
 
 const createSchema = z.object({
 	serviceId: z.string().min(1),
 	start: z.string().datetime(),
 	depositMethod: z.enum(["stripe", "etransfer", "cash", "other"]).optional(),
 	status: z.enum(["held", "confirmed", "completed", "cancelled"]).optional(),
+	prepaidFill: z.boolean().optional(),
+	redeemPrepaidFill: z.boolean().optional(),
 	guest: z
 		.object({
 			name: z.string().min(1),
@@ -123,6 +127,7 @@ async function saveClientSourceIfEmpty(clientId: string | null, source: StoredSo
 }
 
 export async function POST(req: Request) {
+	let claimedSourceId: string | null = null;
 	try {
 		await expireStaleHolds();
 		const raw = await req.json();
@@ -239,11 +244,79 @@ export async function POST(req: Request) {
 			}
 		}
 
+		const wantsBundle = body.prepaidFill === true;
+		const wantsRedeem = body.redeemPrepaidFill === true;
+		if (wantsBundle && wantsRedeem) {
+			return NextResponse.json({ error: "Choose the prepaid bundle or redeem a prepaid fill, not both." }, { status: 400 });
+		}
+		if ((wantsBundle || wantsRedeem) && body.couponCode?.trim()) {
+			return NextResponse.json(
+				{ error: "The prepaid fill bundle can't be combined with a promo code or gift card." },
+				{ status: 400 },
+			);
+		}
+
 		let priceCents = service.priceCents;
 		let discountCents = 0;
 		let couponId = null;
+		let summaryTotalCents = service.priceCents;
+		let prepaidFill: Record<string, unknown> | null = null;
 
-		if (body.couponCode) {
+		if (wantsBundle) {
+			const menu = await Service.find({ active: true }).select("name category priceCents active").lean();
+			const offer = resolveBundle(String(service._id), menu);
+			if (!offer) {
+				return NextResponse.json({ error: "This set doesn't include a prepaid first fill." }, { status: 400 });
+			}
+			const amounts = bundlePaymentSummary(offer, false);
+			summaryTotalCents = amounts.totalCents;
+			discountCents = amounts.discountCents;
+			priceCents = offer.bundlePriceCents;
+			prepaidFill = {
+				role: "bundle",
+				fillServiceId: offer.fillId,
+				fillServiceName: offer.fillName,
+				setPriceCents: offer.setPriceCents,
+				fillPriceCents: offer.fillPriceCents,
+				listTotalCents: offer.listTotalCents,
+				discountCents: offer.discountCents,
+				bundlePriceCents: offer.bundlePriceCents,
+				expiresAt: fillExpiresAt(start),
+				status: "pending",
+			};
+		} else if (wantsRedeem) {
+			const claimed = await claimPrepaidFillCredit({
+				fillServiceId: String(service._id),
+				fillStart: start,
+				guestEmail: guest.email,
+				clientId,
+			});
+			if (!claimed?.prepaidFill) {
+				return NextResponse.json(
+					{ error: "No prepaid fill is available for this visit. Book the matching fill within 2 weeks of your paid set." },
+					{ status: 400 },
+				);
+			}
+			claimedSourceId = String(claimed._id);
+			const sourceFill = claimed.prepaidFill;
+			summaryTotalCents = service.priceCents;
+			discountCents = service.priceCents;
+			priceCents = 0;
+			prepaidFill = {
+				role: "redemption",
+				fillServiceId: service._id,
+				fillServiceName: service.name,
+				setPriceCents: sourceFill.setPriceCents,
+				fillPriceCents: service.priceCents,
+				listTotalCents: sourceFill.listTotalCents,
+				discountCents: sourceFill.discountCents,
+				bundlePriceCents: sourceFill.bundlePriceCents,
+				expiresAt: sourceFill.expiresAt,
+				status: "redeemed",
+				redeemedAt: new Date(),
+				sourceBookingId: claimed._id,
+			};
+		} else if (body.couponCode) {
 			const cleanCode = body.couponCode.toUpperCase().trim();
 
 			// 1. Try finding a Discount Coupon
@@ -295,7 +368,7 @@ export async function POST(req: Request) {
 			}
 		}
 
-		const depositCents = Math.min(service.depositCents, priceCents);
+		const depositCents = wantsBundle ? priceCents : Math.min(service.depositCents, priceCents);
 		const isFullyCovered = priceCents === 0;
 
 		if (!isManager && !isFullyCovered && !body.depositMethod) {
@@ -319,6 +392,10 @@ export async function POST(req: Request) {
 			holdExpiresAt = addHours(new Date(), config.holdExpiryHours);
 		}
 
+		if (prepaidFill?.role === "bundle") {
+			prepaidFill.status = isConfirmed ? "available" : "pending";
+		}
+
 		const booking = await Booking.create({
 			clientId,
 			guest,
@@ -332,15 +409,27 @@ export async function POST(req: Request) {
 			referralCode: body.referralCode ?? "",
 			notes: body.notes ?? "",
 			paymentSummary: {
-				totalCents: service.priceCents,
+				totalCents: summaryTotalCents,
 				depositCents,
 				paidCents,
 				tipCents: 0,
 				discountCents,
 				balanceDueCents,
 			},
+			...(prepaidFill ? { prepaidFill } : {}),
 			...(source ? { source } : {}),
 		});
+
+		if (claimedSourceId) {
+			try {
+				await linkRedeemedFill(claimedSourceId, booking._id);
+			} catch (linkErr) {
+				await Booking.deleteOne({ _id: booking._id });
+				await releaseUnlinkedClaim(claimedSourceId);
+				claimedSourceId = null;
+				throw linkErr;
+			}
+		}
 
 		await saveClientSourceIfEmpty(clientId, source);
 
@@ -351,7 +440,9 @@ export async function POST(req: Request) {
 				method: depositMethod,
 				amountCents: depositCents,
 				status: "succeeded",
-				note: `Manual booking created by manager ${session?.name || ""}`,
+				note: wantsBundle
+					? `Prepaid set + first fill bundle, recorded by ${session?.name || "manager"}`
+					: `Manual booking created by manager ${session?.name || ""}`,
 			});
 		} else if (status === "held" && depositMethod === "etransfer") {
 			await Payment.create({
@@ -360,7 +451,7 @@ export async function POST(req: Request) {
 				method: "etransfer",
 				amountCents: depositCents,
 				status: "pending",
-				note: "Awaiting Interac e-Transfer proof",
+				note: wantsBundle ? "Awaiting Interac e-Transfer for the prepaid set + fill bundle" : "Awaiting Interac e-Transfer proof",
 			});
 		}
 
@@ -383,16 +474,28 @@ export async function POST(req: Request) {
 		return NextResponse.json({
 			booking,
 			next: isConfirmed
-				? { action: "none", message: isFullyCovered ? "Booking fully covered by gift certificate and confirmed!" : "Booking confirmed successfully" }
+				? {
+						action: "none",
+						message: wantsRedeem
+							? "Your prepaid fill is booked. Nothing is due today."
+							: isFullyCovered
+								? "Booking fully covered by gift certificate and confirmed!"
+								: "Booking confirmed successfully",
+					}
 				: isStripe
 					? { action: "pay_stripe_deposit" }
 					: {
 							action: "upload_etransfer_proof",
 							holdExpiresAt: booking.holdExpiresAt,
-							message: "Send Interac e-Transfer for the deposit, then upload proof. Your slot is held for 2 hours.",
+							message: wantsBundle
+								? "Send Interac e-Transfer for the full prepaid bundle, then upload proof. Your slot is held for 2 hours."
+								: "Send Interac e-Transfer for the deposit, then upload proof. Your slot is held for 2 hours.",
 						},
 		});
 	} catch (err) {
+		if (claimedSourceId) {
+			await releaseUnlinkedClaim(claimedSourceId).catch((releaseErr) => console.error(releaseErr));
+		}
 		if (err instanceof z.ZodError) {
 			return NextResponse.json({ error: err.issues[0]?.message }, { status: 400 });
 		}

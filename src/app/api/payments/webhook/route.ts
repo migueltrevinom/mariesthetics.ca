@@ -6,6 +6,7 @@ import { getStripe } from "@/lib/payments/stripe";
 import type Stripe from "stripe";
 import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/notifications";
 import { markStudioChargePaid } from "@/lib/payments/studioCharge";
+import { syncPrepaidFillWithBookingStatus } from "@/lib/booking/prepaidFill";
 
 async function applySucceededPayment(meta: {
   bookingId?: string;
@@ -59,6 +60,7 @@ async function applySucceededPayment(meta: {
     booking.holdExpiresAt = null;
   }
 
+  syncPrepaidFillWithBookingStatus(booking);
   await booking.save();
 
   const eventType =

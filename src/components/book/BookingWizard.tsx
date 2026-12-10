@@ -11,6 +11,8 @@ import { useLanguage } from "@/components/i18n/LanguageContext";
 import { getLocalizedService } from "@/lib/i18n/serviceTranslations";
 import { readAttributionForBooking } from "@/lib/attribution/browser";
 import { HEARD_ABOUT_OPTIONS, type HeardAboutOption } from "@/lib/attribution/channel";
+import { isMappedFillService, resolveBundle } from "@/lib/booking/prepaidFill";
+import { PrepaidFillToggle } from "@/components/book/PrepaidFillToggle";
 
 type Service = {
   _id: string;
@@ -125,6 +127,14 @@ export function BookingWizard({
   } | null>(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
   const [depositMethod, setDepositMethod] = useState<"stripe" | "etransfer">("stripe");
+  const [bundleOn, setBundleOn] = useState(false);
+  const [useCredit, setUseCredit] = useState(true);
+  const [prepaidCredit, setPrepaidCredit] = useState<{
+    state: "none" | "applies" | "outside_window" | "pending_payment";
+    reason?: "before_set" | "after_expiry";
+    expiresAt?: string;
+    fillServiceName?: string;
+  } | null>(null);
   const [bookingId, setBookingId] = useState("");
   const [holdExpiresAt, setHoldExpiresAt] = useState<string | null>(null);
   const [proofNote, setProofNote] = useState("");
@@ -157,6 +167,22 @@ export function BookingWizard({
     () => services.find((s) => s._id === serviceId),
     [services, serviceId]
   );
+  const bundleOffer = useMemo(
+    () => (serviceId ? resolveBundle(serviceId, services) : null),
+    [serviceId, services],
+  );
+  const usingBundle = Boolean(bundleOn && bundleOffer);
+  const creditLookupActive = step === "pay" && Boolean(email) && Boolean(selectedStart) && isMappedFillService(serviceId);
+  const activeCredit = creditLookupActive ? prepaidCredit : null;
+  const usingCredit = activeCredit?.state === "applies" && useCredit && !usingBundle;
+  const prepaidCopy = {
+    title: t("bookingWizard.prepaidFill.title"),
+    offHint: t("bookingWizard.prepaidFill.offHint"),
+    onHint: t("bookingWizard.prepaidFill.onHint"),
+    save: t("bookingWizard.prepaidFill.save"),
+    expiry: t("bookingWizard.prepaidFill.expiry"),
+    promoBlocked: t("bookingWizard.prepaidFill.promoBlocked"),
+  };
 
   const name = useMemo(
     () => [firstName.trim(), lastName.trim()].filter(Boolean).join(" "),
@@ -291,6 +317,22 @@ export function BookingWizard({
       .finally(() => setLoading(false));
   }, [serviceId, date, step]);
 
+  useEffect(() => {
+    if (step !== "pay" || !email || !selectedStart || !isMappedFillService(serviceId)) return;
+    const controller = new AbortController();
+    const qs = new URLSearchParams({ email, serviceId, start: selectedStart });
+    fetch(`/api/bookings/prepaid-fill?${qs}`, { signal: controller.signal })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.state) {
+          setPrepaidCredit(data);
+          if (data.state === "applies") setUseCredit(true);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [step, email, serviceId, selectedStart]);
+
   // Dynamic Financial Calculations including Coupon / Gift Card
   const {
     totalTreatmentCents,
@@ -375,9 +417,11 @@ export function BookingWizard({
         body: JSON.stringify({
           serviceId,
           start: selectedStart,
-          depositMethod: isFullyCovered ? "other" : depositMethod,
+          depositMethod: usingCredit || isFullyCovered ? "other" : depositMethod,
           guest: { name, email, countryCode, phone },
-          couponCode: couponCode || undefined,
+          couponCode: usingBundle || usingCredit ? undefined : couponCode || undefined,
+          ...(usingBundle ? { prepaidFill: true } : {}),
+          ...(usingCredit ? { redeemPrepaidFill: true } : {}),
           ...(source ? { source } : {}),
         }),
       });
@@ -388,7 +432,7 @@ export function BookingWizard({
       setHoldExpiresAt(data.booking.holdExpiresAt ?? null);
 
       // If fully covered by gift card or deposit is 0, instant confirmation!
-      if (isFullyCovered || depositDueCents === 0 || data.next?.action === "none") {
+      if (usingCredit || (!usingBundle && (isFullyCovered || depositDueCents === 0 || data.next?.action === "none"))) {
         setMessage(
           data.next?.message || "Your appointment is confirmed! 100% covered by your gift voucher."
         );
@@ -421,7 +465,9 @@ export function BookingWizard({
         }
       } else {
         setMessage(
-          "Your slot is held for 2 hours. Send Interac e-Transfer for the deposit, then submit proof below."
+          usingBundle
+            ? "Your slot is held for 2 hours. Send Interac e-Transfer for the full prepaid bundle, then submit proof below."
+            : "Your slot is held for 2 hours. Send Interac e-Transfer for the deposit, then submit proof below."
         );
         setStep("pay");
       }
@@ -703,6 +749,7 @@ export function BookingWizard({
                         type="button"
                         onClick={() => {
                           setServiceId(service._id);
+                          setBundleOn(false);
                           setStep("slot");
                         }}
                         className="btn-primary text-xs !py-2.5 !px-5 shadow-md cursor-pointer hover:scale-105 transition-all"
@@ -740,10 +787,24 @@ export function BookingWizard({
                 Selected Service
               </span>
               <span className="font-[family-name:var(--font-display)] text-xl text-[var(--ink)]">
-                {selectedService.name} ({selectedService.durationMin} mins)
+                {getLocalizedService(selectedService, locale).name} ({selectedService.durationMin} mins)
               </span>
             </div>
           </div>
+
+          {bundleOffer && (
+            <PrepaidFillToggle
+              id="prepaid-fill-slot"
+              checked={bundleOn}
+              onChange={setBundleOn}
+              fillName={getLocalizedService(services.find((service) => service._id === bundleOffer.fillId) || selectedService, locale).name}
+              listTotalCents={bundleOffer.listTotalCents}
+              bundlePriceCents={bundleOffer.bundlePriceCents}
+              savingsCents={bundleOffer.savingsCents}
+              promoBlocked={Boolean(validatedCoupon || couponCode.trim())}
+              copy={prepaidCopy}
+            />
+          )}
 
           {/* Date Picker Strip */}
           <div className="space-y-3">
@@ -1072,7 +1133,11 @@ export function BookingWizard({
               onClick={() => setStep("pay")}
               className="btn-primary text-xs !py-3 !px-8 disabled:opacity-40 cursor-pointer"
             >
-              {isFullyCovered ? "Continue to Confirmation (Fully Covered) →" : "Continue to Deposit →"}
+              {usingBundle
+                ? t("bookingWizard.prepaidFill.continue")
+                : isFullyCovered
+                  ? "Continue to Confirmation (Fully Covered) →"
+                  : "Continue to Deposit →"}
             </button>
           </div>
         </div>
@@ -1125,7 +1190,85 @@ export function BookingWizard({
             )}
           </div>
 
+          {bundleOffer && (
+            <PrepaidFillToggle
+              id="prepaid-fill-pay"
+              checked={bundleOn}
+              onChange={setBundleOn}
+              fillName={getLocalizedService(services.find((service) => service._id === bundleOffer.fillId) || selectedService, locale).name}
+              listTotalCents={bundleOffer.listTotalCents}
+              bundlePriceCents={bundleOffer.bundlePriceCents}
+              savingsCents={bundleOffer.savingsCents}
+              promoBlocked={Boolean(validatedCoupon || couponCode.trim())}
+              copy={prepaidCopy}
+            />
+          )}
+
+          {activeCredit && activeCredit.state !== "none" && (
+            <div className="rounded-2xl border border-[#c8a86b]/40 bg-[#c8a86b]/10 p-4">
+              {activeCredit.state === "applies" ? (
+                <label htmlFor="redeem-prepaid-fill" className="flex cursor-pointer items-start gap-3 min-h-11">
+                  <input
+                    id="redeem-prepaid-fill"
+                    name="redeem-prepaid-fill"
+                    type="checkbox"
+                    checked={useCredit}
+                    onChange={(event) => setUseCredit(event.target.checked)}
+                    className="mt-0.5 size-5 shrink-0 accent-[#c8a86b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8a86b]"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-[var(--ink)] text-balance">{t("bookingWizard.prepaidFill.redeemTitle")}</span>
+                    <span className="mt-1 block text-xs text-[var(--ink-soft)] text-pretty">{t("bookingWizard.prepaidFill.redeemBody")}</span>
+                    <span className="mt-1 block text-xs font-semibold text-[var(--ink)]">{t("bookingWizard.prepaidFill.redeemUse")}</span>
+                  </span>
+                </label>
+              ) : (
+                <p className="text-xs text-[var(--ink)] text-pretty">
+                  {activeCredit.state === "pending_payment"
+                    ? t("bookingWizard.prepaidFill.redeemPending")
+                    : activeCredit.reason === "before_set"
+                      ? t("bookingWizard.prepaidFill.redeemBefore")
+                      : t("bookingWizard.prepaidFill.redeemOutside")}
+                </p>
+              )}
+            </div>
+          )}
+
+          {usingBundle && bundleOffer && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--background)] p-4">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--ink-soft)]">{t("bookingWizard.prepaidFill.setAndFill")}</span>
+                <span className="mt-2 block text-xl font-bold text-[var(--ink)]">
+                  <span className="mr-2 text-base font-medium text-[var(--ink-faint)] line-through">{formatCad(bundleOffer.listTotalCents)}</span>
+                  {formatCad(bundleOffer.bundlePriceCents)}
+                </span>
+                <span className="mt-1 block text-[10px] text-emerald-700 dark:text-emerald-300">
+                  {t("bookingWizard.prepaidFill.save")} {formatCad(bundleOffer.savingsCents)}
+                </span>
+              </div>
+              <div className="rounded-2xl border-2 border-[#c8a86b] bg-[#c8a86b]/10 p-4">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#c8a86b]">{t("bookingWizard.prepaidFill.dueToday")}</span>
+                <span className="mt-2 block text-2xl font-extrabold text-[#c8a86b]">{formatCad(bundleOffer.bundlePriceCents)}</span>
+                <span className="mt-1 block text-[10px] font-semibold text-[var(--ink)]">{t("bookingWizard.prepaidFill.paidInFull")}</span>
+              </div>
+              <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--background)] p-4">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--ink-soft)]">{t("bookingWizard.prepaidFill.balanceLabel")}</span>
+                <span className="mt-2 block text-xl font-bold text-[var(--ink)]">{formatCad(0)}</span>
+                <span className="mt-1 block text-[10px] text-[var(--ink-soft)]">{t("bookingWizard.prepaidFill.studioBalance")}</span>
+              </div>
+            </div>
+          )}
+
+          {usingCredit && (
+            <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4">
+              <p className="text-sm font-semibold text-[var(--ink)]">{t("bookingWizard.prepaidFill.redeemTitle")}</p>
+              <p className="mt-1 text-xs text-[var(--ink-soft)]">{t("bookingWizard.prepaidFill.redeemBody")}</p>
+              <p className="mt-2 text-2xl font-extrabold text-emerald-600 dark:text-emerald-300">{formatCad(0)}</p>
+            </div>
+          )}
+
           {/* Pricing Breakdown: 4-Pillar (with Coupon/Voucher) or 3-Pillar Cards */}
+          {!usingBundle && !usingCredit && (
           <div
             className={`grid grid-cols-1 ${
               couponDiscountCents > 0 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
@@ -1220,8 +1363,17 @@ export function BookingWizard({
               </span>
             </div>
           </div>
+          )}
+
+          {usingBundle && (
+            <div className="rounded-2xl border border-[#c8a86b]/40 bg-[#c8a86b]/5 p-4 text-xs text-[var(--ink)] sm:p-5">
+              <p className="text-sm font-bold">{t("bookingWizard.prepaidFill.paidInFull")}</p>
+              <p className="mt-2 text-[12px] leading-relaxed text-[var(--ink-soft)] text-pretty">{t("bookingWizard.prepaidFill.policy")}</p>
+            </div>
+          )}
 
           {/* Clear Deposit & Policy Box */}
+          {!usingBundle && !usingCredit && (
           <div className="p-4 sm:p-5 border border-[#c8a86b]/40 bg-[#c8a86b]/5 rounded-2xl space-y-2.5 text-xs text-[var(--ink)]">
             <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
               <span className="text-base">📋</span>
@@ -1265,9 +1417,12 @@ export function BookingWizard({
               </li>
             </ul>
           </div>
+          )}
 
           {/* Payment Method Selector */}
-          {isFullyCovered ? (
+          {usingCredit ? (
+            <p className="text-xs text-[var(--ink-soft)] text-pretty">{t("bookingWizard.prepaidFill.redeemBody")}</p>
+          ) : isFullyCovered ? (
             <div className="space-y-3">
               <label className="block text-xs uppercase tracking-wider font-bold text-[var(--ink-soft)]">
                 Payment Method
@@ -1300,7 +1455,9 @@ export function BookingWizard({
           ) : (
             <div className="space-y-3">
               <label className="block text-xs uppercase tracking-wider font-bold text-[var(--ink-soft)]">
-                Choose Payment Method for Deposit ({formatCad(depositDueCents)})
+                {usingBundle
+                  ? `${t("bookingWizard.prepaidFill.dueToday")} (${formatCad(bundleOffer?.bundlePriceCents || 0)})`
+                  : `Choose Payment Method for Deposit (${formatCad(depositDueCents)})`}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
@@ -1335,7 +1492,9 @@ export function BookingWizard({
                     {depositMethod === "etransfer" && <span className="text-[#c8a86b] font-bold text-xs">✓ Selected</span>}
                   </div>
                   <p className="text-[11px] text-[var(--ink-soft)] mt-1.5 leading-normal">
-                    Slot held for 2 hours while your deposit transfer to Edmonton studio is verified.
+                    {usingBundle
+                      ? "Slot held for 2 hours while your payment to the studio is verified."
+                      : "Slot held for 2 hours while your deposit transfer to Edmonton studio is verified."}
                   </p>
                 </button>
               </div>
@@ -1346,8 +1505,12 @@ export function BookingWizard({
           <div className="pt-4 border-t border-[var(--border-color)] flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-[11px] text-[var(--ink-soft)] text-center sm:text-left">
               🔒 Safe & encrypted checkout ·{" "}
-              {isFullyCovered ? (
+              {usingCredit || isFullyCovered ? (
                 <>Confirmed reservation · <strong className="text-emerald-400 font-bold">$0.00</strong> charged today.</>
+              ) : usingBundle ? (
+                <>
+                  <strong className="text-[var(--ink)] font-bold">{formatCad(bundleOffer?.bundlePriceCents || 0)}</strong> is charged today.
+                </>
               ) : (
                 <>Only <strong className="text-[var(--ink)] font-bold">{formatCad(depositDueCents)}</strong> is charged today.</>
               )}
@@ -1361,6 +1524,10 @@ export function BookingWizard({
             >
               {loading
                 ? "Securing Slot..."
+                : usingCredit
+                ? `${t("bookingWizard.prepaidFill.redeemConfirm")} →`
+                : usingBundle
+                ? `${t("bookingWizard.prepaidFill.payFull")} (${formatCad(bundleOffer?.bundlePriceCents || 0)}) →`
                 : isFullyCovered
                 ? "Confirm Appointment (Fully Covered) →"
                 : `Pay Deposit & Confirm (${formatCad(depositDueCents)}) →`}
@@ -1388,7 +1555,8 @@ export function BookingWizard({
             <div className="p-4 border border-[#c8a86b]/30 bg-[#c8a86b]/10 rounded-2xl text-xs space-y-2 text-left">
               <p className="font-semibold text-[#c8a86b]">e-Transfer Instructions:</p>
               <p className="text-[var(--ink-soft)]">
-                Send deposit to <strong className="text-[var(--ink)]">mari@mariesthetics.ca</strong>.
+                {usingBundle ? t("bookingWizard.prepaidFill.etransferBundle") : "Send deposit to"}{" "}
+                <strong className="text-[var(--ink)]">mari@mariesthetics.ca</strong>.
               </p>
               <p className="text-[var(--ink-soft)]">
                 Hold expires at: {format(parseISO(holdExpiresAt), "PPP · p")}

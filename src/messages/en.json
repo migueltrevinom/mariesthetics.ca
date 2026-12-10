@@ -149,6 +149,30 @@
     "heardTikTok": "TikTok",
     "heardFriend": "Friend or family",
     "heardPickleball": "Pickleball / met in person",
-    "heardWalkedBy": "Walked by / other"
+    "heardWalkedBy": "Walked by / other",
+    "prepaidFill": {
+      "title": "Add your first fill, prepaid · save 20%",
+      "offHint": "Optional. Your set still books with the usual deposit.",
+      "onHint": "Pay the set and your first fill together, today.",
+      "save": "You save",
+      "expiry": "Non-refundable · use within 2 weeks",
+      "dueToday": "Due today",
+      "paidInFull": "Paid in full today",
+      "studioBalance": "Nothing due at the studio",
+      "setAndFill": "Set + fill",
+      "balanceLabel": "Studio balance",
+      "payFull": "Pay in full & confirm",
+      "continue": "Continue to Payment →",
+      "promoBlocked": "Promo codes and gift cards stay off while this bundle is selected.",
+      "policy": "The full bundle is charged today, instead of a deposit, and it is non-refundable. Use the fill within 2 weeks of this set. Cancelling that fill, or missing either visit, forfeits it.",
+      "redeemTitle": "Your prepaid first fill applies",
+      "redeemBody": "Nothing is due today. This visit uses the fill you already paid for.",
+      "redeemUse": "Use my prepaid fill",
+      "redeemOutside": "This time is outside the 2-week window, so the usual deposit applies.",
+      "redeemBefore": "A fill has to be after your set. This time is too early, so the usual deposit applies.",
+      "redeemPending": "Your prepaid fill unlocks once the set payment is confirmed. This visit uses the usual deposit.",
+      "redeemConfirm": "Confirm prepaid fill",
+      "etransferBundle": "Send the full prepaid amount to"
+    }
   }
 }

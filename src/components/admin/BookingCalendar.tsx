@@ -26,6 +26,7 @@ import { ManualBookingModal, ServiceOption, ClientOption } from "./ManualBooking
 import { BookingActions } from "./BookingActions";
 import { ScheduleManager } from "./ScheduleManager";
 import { BookingSourceDetails, type BookingSourceView } from "./BookingSourceDetails";
+import { PrepaidFillStatus, type PrepaidFillView } from "./PrepaidFillStatus";
 
 interface BlackoutBlockItem {
   _id: string;
@@ -63,6 +64,7 @@ interface BookingItem {
     balanceDueCents: number;
   };
   source?: BookingSourceView | null;
+  prepaidFill?: PrepaidFillView | null;
 }
 
 interface BookingCalendarProps {
@@ -714,6 +716,8 @@ function BookingCalendarContent({ services, clients }: BookingCalendarProps) {
                           </div>
                           <p className="text-xs opacity-90 mt-1 font-medium">
                             {format(startDate, "h:mm a")} - {format(endDate, "h:mm a")} · {b.serviceId?.name}
+                            {b.prepaidFill?.role === "bundle" ? " · prepaid fill" : ""}
+                            {b.prepaidFill?.role === "redemption" ? " · prepaid fill redeemed" : ""}
                           </p>
                           {b.notes && (
                             <p className="text-[11px] opacity-70 mt-2 italic truncate max-w-[90%]">
@@ -826,6 +830,8 @@ function BookingCalendarContent({ services, clients }: BookingCalendarProps) {
               </div>
 
               <BookingSourceDetails source={selectedBooking.source} />
+
+              <PrepaidFillStatus fill={selectedBooking.prepaidFill} />
 
               {/* Appointment Notes */}
               <div className="border border-[var(--border-color)] bg-black/5 dark:bg-black/20 p-5 rounded-2xl space-y-1.5">
