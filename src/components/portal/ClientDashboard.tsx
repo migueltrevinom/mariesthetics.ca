@@ -1277,13 +1277,12 @@ export function ClientDashboard({ initialSessionName }: { initialSessionName: st
                   </label>
                   <input
                     type="email"
-                    required
+                    readOnly
                     value={profileEmail}
-                    onChange={(e) => setProfileEmail(e.target.value)}
-                    className="w-full rounded-2xl border border-[var(--line)] bg-[var(--mist)]/40 px-4 py-3 text-sm text-[var(--ink)] focus:border-[var(--gold)] focus:outline-none focus:ring-2 focus:ring-[var(--gold)]/25 transition-all"
+                    className="w-full rounded-2xl border border-[var(--line)] bg-[var(--mist)]/20 px-4 py-3 text-sm text-[var(--ink-soft)] cursor-not-allowed"
                   />
                   <p className="mt-1.5 text-[11px] text-[var(--ink-faint)]">
-                    This email is used to log into your portal and receives your booking notifications.
+                    This email is linked to your bookings and login. Contact Mari Esthetics to change it.
                   </p>
                 </div>
 

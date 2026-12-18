@@ -34,6 +34,7 @@ interface BookingDetails {
 }
 
 interface ReceiptData {
+	actionToken?: string | null;
 	paymentStatus: string;
 	sessionStatus: string;
 	paymentMethod: string;
@@ -81,6 +82,7 @@ function PaymentLinkContent() {
 	const bookingId = searchParams.get("bookingId") || "";
 	const paymentId = searchParams.get("paymentId") || "";
 	const id = searchParams.get("id") || "";
+	const token = searchParams.get("token") || "";
 
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState("");
@@ -117,7 +119,7 @@ function PaymentLinkContent() {
 			return;
 		}
 
-		if (!sessionId && !bookingId && !paymentId && !id) {
+		if (!sessionId && !bookingId && !paymentId && !id && !token) {
 			setError("Receipt parameter missing. Please check your confirmation link.");
 			setLoading(false);
 			return;
@@ -130,6 +132,7 @@ function PaymentLinkContent() {
 				if (bookingId) query.set("bookingId", bookingId);
 				if (paymentId) query.set("paymentId", paymentId);
 				if (id) query.set("id", id);
+				if (token) query.set("token", token);
 
 				const res = await fetch(`/api/public/checkout-session?${query.toString()}`);
 				const json = await res.json();
@@ -148,7 +151,7 @@ function PaymentLinkContent() {
 		};
 
 		void fetchReceipt();
-	}, [sessionId, bookingId, paymentId, id, cancelled]);
+	}, [sessionId, bookingId, paymentId, id, token, cancelled]);
 
 	const handlePrint = () => {
 		window.print();
@@ -201,7 +204,7 @@ function PaymentLinkContent() {
 					bookingId: targetBookingId,
 					email: sendEmailInput,
 					kind: data?.receipt?.kind,
-					amountCents: data?.receipt?.amountCents,
+					actionToken: data?.actionToken || token || undefined,
 				}),
 			});
 			const json = await res.json();
@@ -240,7 +243,10 @@ function PaymentLinkContent() {
 			const res = await fetch(`/api/public/bookings/${data.booking.id}/reschedule`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ newStart: selectedRescheduleStart }),
+				body: JSON.stringify({
+					newStart: selectedRescheduleStart,
+					actionToken: data?.actionToken || token || undefined,
+				}),
 			});
 			const json = await res.json();
 			if (!res.ok) {

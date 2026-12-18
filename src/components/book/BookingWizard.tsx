@@ -140,6 +140,7 @@ export function BookingWizard({
     fillServiceName?: string;
   } | null>(null);
   const [bookingId, setBookingId] = useState("");
+  const [bookingHoldToken, setBookingHoldToken] = useState("");
   const [holdExpiresAt, setHoldExpiresAt] = useState<string | null>(null);
   const [proofNote, setProofNote] = useState("");
   const [proofSubmitted, setProofSubmitted] = useState(false);
@@ -471,6 +472,7 @@ export function BookingWizard({
       if (!res.ok) throw new Error(data.error || "Booking failed");
 
       setBookingId(data.booking._id);
+      setBookingHoldToken(data.holdToken ?? "");
       setHoldExpiresAt(data.booking.holdExpiresAt ?? null);
 
       // If fully covered by gift card or deposit is 0, instant confirmation!
@@ -499,6 +501,7 @@ export function BookingWizard({
             }).catch(() => {});
           }
           setBookingId("");
+          setBookingHoldToken("");
           setHoldExpiresAt(null);
           setError(
             `Deposit Payment Issue: ${payData.error || "Please check your payment details or choose Interac e-Transfer below."}`
@@ -539,7 +542,10 @@ export function BookingWizard({
       const res = await fetch(`/api/bookings/${bookingId}/proof`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note: proofNote.trim() }),
+        body: JSON.stringify({
+          note: proofNote.trim(),
+          ...(bookingHoldToken ? { holdToken: bookingHoldToken } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");

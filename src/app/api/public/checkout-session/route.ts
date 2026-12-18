@@ -5,6 +5,12 @@ import { getStripe } from "@/lib/payments/stripe";
 import { Booking, Payment } from "@/lib/db/models";
 import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/notifications";
 import { syncPrepaidFillWithBookingStatus } from "@/lib/booking/prepaidFill";
+import { getSession } from "@/lib/auth/jwt";
+import {
+	isBookingOwnerOrManager,
+	signBookingActionToken,
+	verifyBookingActionToken,
+} from "@/lib/booking/bookingActionToken";
 import "@/lib/db/models/Service";
 
 export const dynamic = "force-dynamic";
@@ -153,6 +159,7 @@ export async function GET(req: Request) {
 		const sessionId = searchParams.get("session_id");
 		const bookingIdParam = searchParams.get("bookingId");
 		const paymentIdParam = searchParams.get("paymentId");
+		const tokenParam = searchParams.get("token");
 
 		await connectDb();
 
@@ -176,21 +183,51 @@ export async function GET(req: Request) {
 					.lean()
 			: null;
 
-		// 2. If not a StripePaymentLink, check if linked to a direct Booking/Payment
+		// 2. Resolve Booking / Payment strictly from verified Stripe session or authorized token/session.
+		// Never combine an untrusted query bookingId with a paid Stripe session whose metadata lacks bookingId.
 		let booking: any = null;
 		let paymentRecord: any = null;
 
-		const targetBookingId = link?.bookingId?._id || link?.bookingId || session?.metadata?.bookingId || bookingIdParam;
-		const targetPaymentId = session?.metadata?.paymentId || paymentIdParam;
+		if (sessionId) {
+			if (!session && !link) {
+				return NextResponse.json({ error: "Invalid or unknown checkout session" }, { status: 404 });
+			}
+			const verifiedBookingId = link?.bookingId?._id || link?.bookingId || session?.metadata?.bookingId || null;
+			const verifiedPaymentId = session?.metadata?.paymentId || null;
 
-		if (targetBookingId) {
-			booking = await Booking.findById(targetBookingId).populate("serviceId").lean();
-		}
+			if (verifiedBookingId) {
+				booking = await Booking.findById(verifiedBookingId).populate("serviceId").lean();
+			}
+			if (verifiedPaymentId) {
+				paymentRecord = await Payment.findById(verifiedPaymentId).lean();
+			} else {
+				paymentRecord = await Payment.findOne({ stripeCheckoutSessionId: sessionId }).lean();
+			}
+		} else {
+			// Without a Stripe session_id, require a signed booking action token or authenticated owner/manager session.
+			const tokenBookingId = tokenParam ? await verifyBookingActionToken(tokenParam) : null;
+			const authSession = await getSession();
 
-		if (targetPaymentId) {
-			paymentRecord = await Payment.findById(targetPaymentId).lean();
-		} else if (sessionId) {
-			paymentRecord = await Payment.findOne({ stripeCheckoutSessionId: sessionId }).lean();
+			const requestedBookingId = tokenBookingId || bookingIdParam;
+			if (requestedBookingId) {
+				booking = await Booking.findById(requestedBookingId).populate("serviceId").lean();
+			}
+			if (paymentIdParam) {
+				paymentRecord = await Payment.findById(paymentIdParam).lean();
+				if (!booking && paymentRecord?.bookingId) {
+					booking = await Booking.findById(paymentRecord.bookingId).populate("serviceId").lean();
+				}
+			}
+
+			if (!booking) {
+				return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+			}
+
+			const authorized =
+				tokenBookingId === String(booking._id) || isBookingOwnerOrManager(booking, authSession);
+			if (!authorized) {
+				return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+			}
 		}
 
 		// If session is paid, auto-sync database states via side sub-function
@@ -261,7 +298,12 @@ export async function GET(req: Request) {
 							? `${serviceName} — Reservation Deposit`
 							: "Esthetics Treatment Deposit");
 
+		const actionToken = booking?._id
+			? await signBookingActionToken(String(booking._id))
+			: null;
+
 		return NextResponse.json({
+			actionToken,
 			paymentStatus: session?.payment_status || paymentRecord?.status || (booking?.status === "confirmed" ? "paid" : "pending"),
 			sessionStatus: session?.status || "complete",
 			paymentMethod: paymentMethodDetails,

@@ -1,6 +1,7 @@
 import { connectDb } from "@/lib/db/connect";
 import { Client } from "@/lib/db/models/Client";
 import { Booking } from "@/lib/db/models/Booking";
+import { escapeRegExp } from "@/lib/security/escapeRegExp";
 import "@/lib/db/models/ClientSubscription"; // Ensure subscription schema is loaded
 
 export async function getClients(params: {
@@ -18,7 +19,7 @@ export async function getClients(params: {
 
   // Search logic: matches name, email, or phone (case-insensitive)
   if (search) {
-    const searchRegex = new RegExp(search, "i");
+    const searchRegex = new RegExp(escapeRegExp(search.trim().slice(0, 100)), "i");
     query.$or = [
       { name: searchRegex },
       { email: searchRegex },

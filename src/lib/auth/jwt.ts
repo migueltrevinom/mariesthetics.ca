@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { config } from "@/lib/config";
+import { isProductionRuntime } from "@/lib/runtimeEnv";
 
 export type AuthRole = "client" | "manager";
 
@@ -13,9 +14,16 @@ export interface SessionPayload {
 }
 
 const COOKIE_NAME = "mari_session";
+const SESSION_AUDIENCE = "mari_session";
+const SESSION_ISSUER = "mariesthetics.ca";
+const INSECURE_DEFAULT_SECRET = "dev-insecure-secret-change-me";
 
 function secretKey() {
-	return new TextEncoder().encode(config.jwtSecret);
+	const secret = process.env.JWT_SECRET || config.jwtSecret;
+	if (!secret || (secret === INSECURE_DEFAULT_SECRET && isProductionRuntime())) {
+		throw new Error("JWT_SECRET is not configured for production");
+	}
+	return new TextEncoder().encode(secret);
 }
 
 export async function signSession(payload: SessionPayload, expiresIn = "7d"): Promise<string> {
@@ -24,7 +32,9 @@ export async function signSession(payload: SessionPayload, expiresIn = "7d"): Pr
 		email: payload.email,
 		name: payload.name,
 	})
-		.setProtectedHeader({ alg: "HS256" })
+		.setProtectedHeader({ alg: "HS256", typ: "JWT" })
+		.setIssuer(SESSION_ISSUER)
+		.setAudience(SESSION_AUDIENCE)
 		.setSubject(payload.sub)
 		.setIssuedAt()
 		.setExpirationTime(expiresIn)
@@ -33,11 +43,24 @@ export async function signSession(payload: SessionPayload, expiresIn = "7d"): Pr
 
 export async function verifySession(token: string): Promise<SessionPayload | null> {
 	try {
-		const { payload } = await jwtVerify(token, secretKey());
-		if (!payload.sub || !payload.role || !payload.email) return null;
+		const { payload } = await jwtVerify(token, secretKey(), {
+			algorithms: ["HS256"],
+		});
+		// Reject scoped non-session tokens (studio_charge, booking_hold, booking_receipt, etc.)
+		if (payload.aud !== undefined) {
+			const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+			if (!auds.includes(SESSION_AUDIENCE)) return null;
+		}
+		if (payload.iss !== undefined && payload.iss !== SESSION_ISSUER) {
+			return null;
+		}
+		const role = payload.role;
+		if (!payload.sub || (role !== "client" && role !== "manager") || !payload.email) {
+			return null;
+		}
 		return {
 			sub: payload.sub,
-			role: payload.role as AuthRole,
+			role,
 			email: String(payload.email),
 			name: String(payload.name ?? ""),
 		};

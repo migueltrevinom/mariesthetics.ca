@@ -14,6 +14,7 @@ import {
 import { parseCouponDay } from "@/lib/coupons";
 import { getStripe, isStripeConfigured } from "@/lib/payments/stripe";
 import { config, getAppUrl } from "@/lib/config";
+import { isProductionRuntime } from "@/lib/runtimeEnv";
 
 export async function handleGetCoupons(): Promise<NextResponse> {
   try {
@@ -150,7 +151,13 @@ export async function handlePublicGiftCardCheckoutSession(
     const baseUrl = getAppUrl(req);
 
     if (!isStripeConfigured()) {
-      // Fallback: issue directly if Stripe not configured in dev
+      if (isProductionRuntime(req.headers.get("x-forwarded-host") || req.headers.get("host"))) {
+        return NextResponse.json(
+          { error: "Online gift card checkout is temporarily unavailable." },
+          { status: 503 },
+        );
+      }
+      // Local dev fallback only: issue directly if Stripe not configured in dev
       const giftCard = await issueGiftCard(validatedData);
       return NextResponse.json({
         success: true,

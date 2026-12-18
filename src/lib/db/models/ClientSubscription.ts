@@ -15,8 +15,8 @@ const ClientSubscriptionSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["active", "past_due", "cancelled", "paused"],
-      default: "active",
+      enum: ["pending", "active", "past_due", "cancelled", "paused"],
+      default: "pending",
     },
     currentPeriodStart: { type: Date, required: true },
     currentPeriodEnd: { type: Date, required: true },
@@ -29,6 +29,11 @@ const ClientSubscriptionSchema = new Schema(
 export type ClientSubscriptionDoc = InferSchemaType<
   typeof ClientSubscriptionSchema
 > & { _id: Types.ObjectId };
+
+const statusEnum = (models.ClientSubscription?.schema.path("status")?.options?.enum ?? []) as string[];
+if (models.ClientSubscription && !statusEnum.includes("pending")) {
+  delete (models as { ClientSubscription?: unknown }).ClientSubscription;
+}
 
 export const ClientSubscription =
   models.ClientSubscription ||

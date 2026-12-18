@@ -58,6 +58,16 @@ export async function POST(req: Request) {
 
     if (body.paymentMethod === "stripe") {
       const stripe = getStripe();
+      // Create pending ClientSubscription first so its ID can be verified by the Stripe webhook.
+      const subscription = await ClientSubscription.create({
+        clientId: client._id,
+        planId: plan._id,
+        status: "pending",
+        currentPeriodStart: start,
+        currentPeriodEnd: end,
+        visitsUsedThisPeriod: 0,
+      });
+
       const checkoutSession = await stripe.checkout.sessions.create({
         mode: "payment",
         payment_method_types: ["card"],
@@ -78,28 +88,15 @@ export async function POST(req: Request) {
         metadata: {
           clientId: String(client._id),
           planId: String(plan._id),
+          subscriptionId: String(subscription._id),
           kind: "subscription_initial",
         },
         success_url: `${baseUrl}/payment-link?session_id={CHECKOUT_SESSION_ID}&type=subscription`,
         cancel_url: `${baseUrl}/services?cancelled=true`,
       });
 
-      // Create pending ClientSubscription
-      const subscription = await ClientSubscription.create({
-        clientId: client._id,
-        planId: plan._id,
-        status: "active",
-        currentPeriodStart: start,
-        currentPeriodEnd: end,
-        stripeSubscriptionId: checkoutSession.id,
-        visitsUsedThisPeriod: 0,
-      });
-
-      if (!client.activeSubscriptions) client.activeSubscriptions = [];
-      if (!client.activeSubscriptions.includes(subscription._id)) {
-        client.activeSubscriptions.push(subscription._id);
-        await client.save();
-      }
+      subscription.stripeSubscriptionId = checkoutSession.id;
+      await subscription.save();
 
       return NextResponse.json({
         url: checkoutSession.url,
@@ -107,25 +104,19 @@ export async function POST(req: Request) {
       });
     }
 
-    // e-Transfer flow
+    // e-Transfer flow: keep subscription pending until manager verifies payment.
     const subscription = await ClientSubscription.create({
       clientId: client._id,
       planId: plan._id,
-      status: "active",
+      status: "pending",
       currentPeriodStart: start,
       currentPeriodEnd: end,
       visitsUsedThisPeriod: 0,
     });
 
-    if (!client.activeSubscriptions) client.activeSubscriptions = [];
-    if (!client.activeSubscriptions.includes(subscription._id)) {
-      client.activeSubscriptions.push(subscription._id);
-      await client.save();
-    }
-
     return NextResponse.json({
       success: true,
-      message: `Subscription created! Send Interac e-Transfer for ${plan.priceCents / 100} CAD to mari@mariesthetics.ca to complete setup.`,
+      message: `Membership request created! Send Interac e-Transfer for ${plan.priceCents / 100} CAD to mari@mariesthetics.ca; your membership will activate once verified.`,
       subscriptionId: String(subscription._id),
     });
   } catch (err) {

@@ -105,8 +105,11 @@ export async function POST(req: Request) {
       }
     }
 
+    // Only managers may override the balance charge amount; clients always pay the server-computed balance due.
     const amount =
-      body.amountCents ?? booking.paymentSummary?.balanceDueCents ?? 0;
+      authSession.role === "manager" && body.amountCents !== undefined
+        ? body.amountCents
+        : (booking.paymentSummary?.balanceDueCents ?? 0);
     if (amount <= 0) {
       return NextResponse.json({ error: "No balance due" }, { status: 400 });
     }

@@ -5,10 +5,10 @@ import { connectDb } from "@/lib/db/connect";
 import { Client, Booking, StudioCharge } from "@/lib/db/models";
 
 const updateProfileSchema = z.object({
-  name: z.string().trim().min(1, "Full name is required"),
-  email: z.string().trim().email("Please enter a valid email address"),
-  phone: z.string().trim().optional().default(""),
-  countryCode: z.string().trim().optional().default("+1"),
+  name: z.string().trim().min(1, "Full name is required").max(120),
+  email: z.string().trim().email("Please enter a valid email address").optional(),
+  phone: z.string().trim().max(40).optional().default(""),
+  countryCode: z.string().trim().max(10).optional().default("+1"),
 });
 
 function withValidation<T>(
@@ -38,74 +38,57 @@ async function handleUpdateProfile(
   try {
     await connectDb();
     const clientId = session.sub;
-    const oldEmail = session.email.toLowerCase().trim();
-    const newEmail = data.email.toLowerCase().trim();
+    const currentEmail = session.email.toLowerCase().trim();
+    const requestedEmail = data.email?.toLowerCase().trim();
 
-    // If email is changing, verify that no other client account has this email
-    if (newEmail !== oldEmail) {
-      const conflict = await Client.findOne({
-        email: newEmail,
-        _id: { $ne: clientId },
-      });
-      if (conflict) {
-        return NextResponse.json(
-          { error: "This email address is already associated with another client account." },
-          { status: 400 }
-        );
-      }
+    // Prevent unverified email changes (which would allow hijacking bookings under another email).
+    if (requestedEmail && requestedEmail !== currentEmail) {
+      return NextResponse.json(
+        { error: "Email address cannot be changed here. Please contact Mari Esthetics to update your account email." },
+        { status: 400 }
+      );
     }
 
-    // 1. Update the Client document
+    // 1. Update the Client document (name, phone, countryCode only)
     const client = await Client.findByIdAndUpdate(
       clientId,
       {
         $set: {
           name: data.name,
-          email: newEmail,
           phone: data.phone,
           countryCode: data.countryCode,
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!client) {
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
-    // 2. Synchronize across all bookings (by clientId and by oldEmail / newEmail)
-    // Ensures existing bookings and unlinked guest records reflect the new email & details
+    // 2. Synchronize contact details across bookings already owned by this client
     await Booking.updateMany(
       {
         $or: [
           { clientId: client._id },
-          { "guest.email": oldEmail },
-          { "guest.email": newEmail },
+          { "guest.email": currentEmail },
         ],
       },
       {
         $set: {
           clientId: client._id,
           "guest.name": data.name,
-          "guest.email": newEmail,
           "guest.phone": data.phone,
           "guest.countryCode": data.countryCode,
         },
       }
     );
 
-    // 3. Synchronize studio charges if email changed
-    if (newEmail !== oldEmail) {
-      await StudioCharge.updateMany(
-        { clientEmail: oldEmail },
-        {
-          $set: {
-            clientEmail: newEmail,
-            clientName: data.name,
-          },
-        }
-      );
-    }
+    // 3. Keep StudioCharge display name in sync for this client's own email
+    await StudioCharge.updateMany(
+      { clientEmail: currentEmail },
+      { $set: { clientName: data.name } }
+    );
 
     // 4. Re-issue JWT session cookie so session reflects new email/name seamlessly
     const token = await signSession({

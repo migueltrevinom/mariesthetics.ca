@@ -12,8 +12,13 @@ export async function handleSendOtp(req: Request, validatedData: { email: string
 		return NextResponse.json(result);
 	} catch (err: any) {
 		console.error("[Manager Controller Send OTP Error]:", err.message);
-		const status = err.message.includes("No active manager account") ? 404 : 500;
-		return NextResponse.json({ error: err.message || "Failed to request OTP" }, { status });
+		const msg = String(err.message || "");
+		const status = msg.includes("No active manager account")
+			? 404
+			: msg.includes("Please wait") || msg.includes("Too many")
+				? 429
+				: 500;
+		return NextResponse.json({ error: msg || "Failed to request OTP" }, { status });
 	}
 }
 

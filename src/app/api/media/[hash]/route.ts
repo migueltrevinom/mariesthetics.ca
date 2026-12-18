@@ -7,15 +7,25 @@ const GATEWAYS = [
   "https://dweb.link/ipfs/",
 ];
 
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "image/gif",
+]);
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+
 export async function GET(
-  req: Request,
+  _req: Request,
   { params }: { params: Promise<{ hash: string }> }
 ) {
   try {
     const { hash } = await params;
 
     // Validate IPFS hash format (Qm... or bafy...)
-    const cleanHash = hash.match(/(Qm[1-9A-HJ-NP-Za-km-z]{44}|bafy[a-z0-9]{55,})/)?.[0];
+    const cleanHash = hash.match(/^(Qm[1-9A-HJ-NP-Za-km-z]{44}|bafy[a-z0-9]{55,})$/)?.[0];
     if (!cleanHash) {
       return NextResponse.json({ error: "Invalid IPFS hash" }, { status: 400 });
     }
@@ -29,7 +39,7 @@ export async function GET(
         const res = await fetch(`${gateway}${cleanHash}`, {
           signal: controller.signal,
           headers: {
-            Accept: "image/*",
+            Accept: "image/avif,image/webp,image/png,image/jpeg,image/gif",
           },
         });
         clearTimeout(timeoutId);
@@ -39,24 +49,36 @@ export async function GET(
           break;
         }
       } catch {
-        // Continue to next gateway if timeout or connection failure
         continue;
       }
     }
 
     if (!response || !response.ok) {
-      // Fallback redirect to primary Pinata gateway if all proxy attempts fail
-      return NextResponse.redirect(`https://gateway.pinata.cloud/ipfs/${cleanHash}`, { status: 302 });
+      return NextResponse.json({ error: "Image not found" }, { status: 404 });
     }
 
-    const contentType = response.headers.get("content-type") || "image/jpeg";
+    // Strictly enforce safe raster image MIME types to prevent same-origin HTML/SVG XSS.
+    const rawContentType = (response.headers.get("content-type") || "").split(";")[0]?.trim().toLowerCase() || "";
+    if (!ALLOWED_IMAGE_MIME_TYPES.has(rawContentType)) {
+      return NextResponse.json({ error: "Unsupported media type" }, { status: 415 });
+    }
+
+    const declaredLength = Number(response.headers.get("content-length") || 0);
+    if (declaredLength > MAX_IMAGE_BYTES) {
+      return NextResponse.json({ error: "Media file too large" }, { status: 413 });
+    }
+
     const imageBuffer = await response.arrayBuffer();
+    if (imageBuffer.byteLength > MAX_IMAGE_BYTES) {
+      return NextResponse.json({ error: "Media file too large" }, { status: 413 });
+    }
 
     return new NextResponse(imageBuffer, {
       status: 200,
       headers: {
-        "Content-Type": contentType,
-        // Immutable 1-Year Cache for Browser & CDN
+        "Content-Type": rawContentType,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
         "Cache-Control": "public, max-age=31536000, immutable",
         "CDN-Cache-Control": "public, max-age=31536000",
         "Vercel-CDN-Cache-Control": "public, max-age=31536000",
