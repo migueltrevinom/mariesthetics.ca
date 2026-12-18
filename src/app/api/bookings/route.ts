@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { addHours, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
+import { addHours, addMinutes, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import { z } from "zod";
 import { resolveBookingSource, sourceHasSignal, type StoredSource } from "@/lib/attribution/normalize";
 import { FIRST_TOUCH_COOKIE, LAST_TOUCH_COOKIE } from "@/lib/attribution/touch";
 import { connectDb } from "@/lib/db/connect";
 import { Booking, Client, Coupon, Payment, Service } from "@/lib/db/models";
 import { assertSlotFree } from "@/lib/booking/availability";
-import { expireStaleHolds } from "@/lib/booking/holds";
+import { expireStaleHolds, STRIPE_HOLD_MINUTES } from "@/lib/booking/holds";
+import { signBookingHoldToken } from "@/lib/booking/holdToken";
+import { createEdmontonDate, getEdmontonDateParts } from "@/lib/timezone";
 import { applyDiscount } from "@/lib/money";
 import { config } from "@/lib/config";
 import { AuthError, getSession, requireManager } from "@/lib/auth/jwt";
@@ -187,23 +189,27 @@ export async function POST(req: Request) {
 			clientId = String(resolvedClient._id);
 		}
 
-		// Enforce booking limits on clients (1/day, 2/week, 5/month)
+		// Enforce booking limits on clients (1/day, 2/week, 5/month).
+		// Only count committed bookings and active e-Transfer holds — never expired,
+		// cancelled, or abandoned Stripe checkout holds.
 		if (!isManager) {
-			const clientFilter: any = {
-				status: { $ne: "cancelled" }
+			const now = new Date();
+			const normalizedEmail = guest.email.toLowerCase().trim();
+			const identityFilter = clientId
+				? { $or: [{ clientId }, { "guest.email": normalizedEmail }] }
+				: { "guest.email": normalizedEmail };
+			const activeBookingFilter = {
+				$or: [
+					{ status: { $in: ["confirmed", "completed"] } },
+					{ status: "held", depositMethod: "etransfer", holdExpiresAt: { $gt: now } },
+				],
 			};
-			if (clientId) {
-				clientFilter.$or = [
-					{ clientId },
-					{ "guest.email": guest.email }
-				];
-			} else {
-				clientFilter["guest.email"] = guest.email;
-			}
+			const clientFilter = { $and: [identityFilter, activeBookingFilter] };
 
-			// 1. Same day limit
-			const dayStart = startOfDay(start);
-			const dayEnd = endOfDay(start);
+			// 1. Same day limit (evaluated in studio Edmonton timezone)
+			const { year, month, day } = getEdmontonDateParts(start);
+			const dayStart = createEdmontonDate(year, month, day, 0, 0);
+			const dayEnd = new Date(createEdmontonDate(year, month, day, 23, 59).getTime() + 59_999);
 			const sameDayCount = await Booking.countDocuments({
 				...clientFilter,
 				start: { $gte: dayStart, $lte: dayEnd }
@@ -387,9 +393,12 @@ export async function POST(req: Request) {
 		const paidCents = isConfirmed ? depositCents : 0;
 		const balanceDueCents = priceCents - paidCents;
 
-		let holdExpiresAt = null;
-		if (status === "held" && depositMethod === "etransfer") {
-			holdExpiresAt = addHours(new Date(), config.holdExpiryHours);
+		let holdExpiresAt: Date | null = null;
+		if (status === "held") {
+			holdExpiresAt =
+				depositMethod === "etransfer"
+					? addHours(new Date(), config.holdExpiryHours)
+					: addMinutes(new Date(), STRIPE_HOLD_MINUTES);
 		}
 
 		if (prepaidFill?.role === "bundle") {
@@ -471,8 +480,14 @@ export async function POST(req: Request) {
 			});
 		}
 
+		const holdToken =
+			status === "held" && isStripe
+				? await signBookingHoldToken(String(booking._id))
+				: undefined;
+
 		return NextResponse.json({
 			booking,
+			...(holdToken ? { holdToken } : {}),
 			next: isConfirmed
 				? {
 						action: "none",

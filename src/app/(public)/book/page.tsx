@@ -20,6 +20,8 @@ export default async function BookPage({
     date?: string;
     time?: string;
     coupon?: string;
+    checkoutCancelled?: string;
+    holdToken?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -35,6 +37,8 @@ export default async function BookPage({
           initialDate={params.date}
           initialTime={params.time}
           initialCouponCode={params.coupon}
+          initialCheckoutCancelled={params.checkoutCancelled === "1"}
+          initialHoldToken={params.holdToken}
         />
       </div>
     </div>
