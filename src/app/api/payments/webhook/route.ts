@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { connectDb } from "@/lib/db/connect";
-import { Booking, Payment } from "@/lib/db/models";
+import { Booking, Client, ClientSubscription, Payment } from "@/lib/db/models";
 import { config } from "@/lib/config";
+import { isProductionRuntime } from "@/lib/runtimeEnv";
 import { getStripe } from "@/lib/payments/stripe";
 import type Stripe from "stripe";
 import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/notifications";
@@ -96,7 +97,11 @@ export async function POST(req: Request) {
 
   try {
     if (!config.stripeWebhookSecret) {
-      // Dev fallback: parse JSON without verification
+      if (isProductionRuntime(req.headers.get("x-forwarded-host") || req.headers.get("host"))) {
+        console.error("[Stripe Webhook]: STRIPE_WEBHOOK_SECRET is not configured in production!");
+        return NextResponse.json({ error: "Webhook verification not configured" }, { status: 503 });
+      }
+      // Local dev fallback only: parse JSON without verification
       event = JSON.parse(body) as Stripe.Event;
     } else {
       if (!signature) {
@@ -135,6 +140,21 @@ export async function POST(req: Request) {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.kind === "studio_charge" && session.metadata.studioChargeId) {
           await markStudioChargePaid(session.metadata.studioChargeId, session.id);
+          break;
+        }
+        if (session.metadata?.kind === "subscription_initial" && session.metadata.subscriptionId) {
+          await connectDb();
+          const sub = await ClientSubscription.findByIdAndUpdate(
+            session.metadata.subscriptionId,
+            { $set: { status: "active", stripeSubscriptionId: session.id } },
+            { returnDocument: "after" },
+          );
+          if (sub?.clientId) {
+            await Client.updateOne(
+              { _id: sub.clientId },
+              { $addToSet: { activeSubscriptions: sub._id } },
+            );
+          }
           break;
         }
         await applySucceededPayment({

@@ -2,14 +2,22 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { connectDb } from "@/lib/db/connect";
 import { Booking, Payment } from "@/lib/db/models";
-import { config, getAppUrl } from "@/lib/config";
+import { getAppUrl } from "@/lib/config";
 import { getStripe, isStripeConfigured } from "@/lib/payments/stripe";
+import { getSession } from "@/lib/auth/jwt";
+import {
+  isBookingOwnerOrManager,
+  verifyBookingActionToken,
+} from "@/lib/booking/bookingActionToken";
+
+const SAFE_RELATIVE_PATH = /^\/[a-zA-Z0-9/_-]*$/;
 
 const bodySchema = z.object({
   bookingId: z.string().min(1),
-  amountCents: z.number().int().positive(),
+  amountCents: z.number().int().positive().max(100_000, "Tip amount exceeds limit"),
   compliment: z.string().max(250).optional(),
   returnUrl: z.string().optional(),
+  actionToken: z.string().optional(),
 });
 
 export async function POST(req: Request) {
@@ -29,6 +37,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     }
 
+    const tokenBookingId = body.actionToken
+      ? await verifyBookingActionToken(body.actionToken)
+      : null;
+    if (tokenBookingId !== String(booking._id)) {
+      const session = await getSession();
+      if (!isBookingOwnerOrManager(booking, session)) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+    }
+
     const stripe = getStripe();
     // Supersede and cancel prior pending tip checkout attempts for this booking
     await Payment.updateMany(
@@ -45,12 +63,12 @@ export async function POST(req: Request) {
     });
 
     const baseUrl = getAppUrl(req);
-    const successUrl = body.returnUrl
-      ? `${baseUrl}${body.returnUrl.startsWith("/") ? body.returnUrl : `/${body.returnUrl}`}?tip_paid=true&bookingId=${booking._id}`
-      : `${baseUrl}/portal?tip_paid=true&bookingId=${booking._id}`;
-    const cancelUrl = body.returnUrl
-      ? `${baseUrl}${body.returnUrl.startsWith("/") ? body.returnUrl : `/${body.returnUrl}`}`
-      : `${baseUrl}/portal`;
+    const safeReturnPath =
+      body.returnUrl && SAFE_RELATIVE_PATH.test(body.returnUrl)
+        ? body.returnUrl
+        : "/portal";
+    const successUrl = `${baseUrl}${safeReturnPath}?tip_paid=true&bookingId=${booking._id}`;
+    const cancelUrl = `${baseUrl}${safeReturnPath}`;
 
     const serviceTitle = booking.service?.name ? ` — ${booking.service.name}` : "";
 

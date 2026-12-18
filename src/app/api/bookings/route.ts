@@ -152,7 +152,7 @@ export async function POST(req: Request) {
 		const isManager = session?.role === "manager";
 
 		let guest = body.guest ?? null;
-		let clientId = body.clientId ?? null;
+		let clientId = isManager ? (body.clientId ?? null) : null;
 
 		if (session?.role === "client") {
 			clientId = session.sub;
@@ -166,7 +166,7 @@ export async function POST(req: Request) {
 			}
 		}
 
-		if (!guest && body.clientId) {
+		if (isManager && !guest && body.clientId) {
 			const client = await Client.findById(body.clientId);
 			if (client) {
 				guest = {
@@ -381,14 +381,23 @@ export async function POST(req: Request) {
 			return NextResponse.json({ error: "Deposit method is required" }, { status: 400 });
 		}
 
+		if (!isManager && !isFullyCovered && body.depositMethod !== "stripe" && body.depositMethod !== "etransfer") {
+			return NextResponse.json({ error: "Invalid deposit method" }, { status: 400 });
+		}
+
 		const depositMethod = isFullyCovered
-			? (body.depositMethod ?? "other")
+			? (isManager ? (body.depositMethod ?? "other") : "other")
 			: (body.depositMethod ?? (isManager ? "cash" : "etransfer"));
 		const isStripe = depositMethod === "stripe";
 
-		// If fully covered by gift voucher/coupon OR manually confirmed by a manager, status is confirmed!
-		const isConfirmed = isFullyCovered || body.status === "confirmed" || body.status === "completed";
-		const status = isConfirmed ? "confirmed" : (body.status ?? "held");
+		// Only managers can manually force confirmed/completed status; non-managers only
+		// get instant confirmation when the treatment is 100% covered ($0 net price).
+		const managerForcedStatus = isManager ? body.status : undefined;
+		const isConfirmed =
+			isFullyCovered ||
+			managerForcedStatus === "confirmed" ||
+			managerForcedStatus === "completed";
+		const status = isConfirmed ? "confirmed" : (managerForcedStatus ?? "held");
 
 		const paidCents = isConfirmed ? depositCents : 0;
 		const balanceDueCents = priceCents - paidCents;
@@ -481,7 +490,7 @@ export async function POST(req: Request) {
 		}
 
 		const holdToken =
-			status === "held" && isStripe
+			status === "held" && (isStripe || depositMethod === "etransfer")
 				? await signBookingHoldToken(String(booking._id))
 				: undefined;
 

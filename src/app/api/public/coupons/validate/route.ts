@@ -65,7 +65,6 @@ export async function GET(req: Request) {
         value: balanceCad,
         remainingBalanceCents: giftCard.remainingBalanceCents,
         recipientName: giftCard.recipientName || "",
-        recipientEmail: giftCard.recipientEmail || "",
         message: `Gift Voucher Balance: $${balanceCad.toFixed(2)} CAD`,
       });
     }

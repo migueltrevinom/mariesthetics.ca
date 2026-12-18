@@ -8,11 +8,17 @@ import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/noti
 import { sendSms, isTwilioConfigured } from "@/lib/sms/twilio";
 import { config } from "@/lib/config";
 import { fillExpiresAt } from "@/lib/booking/prepaidFill";
+import { getSession } from "@/lib/auth/jwt";
+import {
+  isBookingOwnerOrManager,
+  verifyBookingActionToken,
+} from "@/lib/booking/bookingActionToken";
 
 export const dynamic = "force-dynamic";
 
 const rescheduleSchema = z.object({
   newStart: z.string().datetime(),
+  actionToken: z.string().optional(),
 });
 
 export async function POST(
@@ -27,6 +33,16 @@ export async function POST(
     const booking = await Booking.findById(id).populate("serviceId");
     if (!booking) {
       return NextResponse.json({ error: "Booking not found" }, { status: 404 });
+    }
+
+    const tokenBookingId = body.actionToken
+      ? await verifyBookingActionToken(body.actionToken)
+      : null;
+    if (tokenBookingId !== String(booking._id)) {
+      const session = await getSession();
+      if (!isBookingOwnerOrManager(booking, session)) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
     }
 
     if (booking.status === "cancelled" || booking.status === "completed") {
@@ -109,7 +125,12 @@ export async function POST(
     return NextResponse.json({
       success: true,
       message: "Appointment rescheduled successfully!",
-      booking,
+      booking: {
+        id: String(booking._id),
+        start: booking.start ? new Date(booking.start).toISOString() : null,
+        end: booking.end ? new Date(booking.end).toISOString() : null,
+        status: booking.status,
+      },
     });
   } catch (err: any) {
     if (err instanceof z.ZodError) {

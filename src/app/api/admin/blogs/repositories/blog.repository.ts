@@ -1,4 +1,5 @@
 import { connectDb } from "@/lib/db/connect";
+import { escapeRegExp } from "@/lib/security/escapeRegExp";
 import { BlogPost, type BlogPostDoc } from "@/lib/db/models";
 import { normalizeBlogSlugForLookup } from "@/lib/blog/slug";
 
@@ -88,7 +89,7 @@ export class BlogRepository {
     }
 
     if (options.search && options.search.trim()) {
-      const searchRegex = new RegExp(options.search.trim(), "i");
+      const searchRegex = new RegExp(escapeRegExp(options.search.trim().slice(0, 100)), "i");
       query.$or = [
         { title: searchRegex },
         { slug: searchRegex },
