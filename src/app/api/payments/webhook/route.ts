@@ -7,6 +7,7 @@ import type Stripe from "stripe";
 import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/notifications";
 import { markStudioChargePaid } from "@/lib/payments/studioCharge";
 import { syncPrepaidFillWithBookingStatus } from "@/lib/booking/prepaidFill";
+import { releaseHeldBooking } from "@/lib/booking/holds";
 
 async function applySucceededPayment(meta: {
   bookingId?: string;
@@ -147,6 +148,13 @@ export async function POST(req: Request) {
             paymentId: session.metadata?.tipPaymentId,
             kind: "tip",
           });
+        }
+        break;
+      }
+      case "checkout.session.expired": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        if (session.metadata?.bookingId && session.metadata?.kind === "deposit") {
+          await releaseHeldBooking(session.metadata.bookingId);
         }
         break;
       }
