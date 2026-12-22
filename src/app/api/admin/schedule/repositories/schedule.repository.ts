@@ -6,6 +6,10 @@ import {
   WeeklyHourSetting,
   DateOverrideSetting,
 } from "@/lib/db/models";
+import {
+  activeBlackoutFindFilter,
+  pastBlackoutDeleteFilter,
+} from "@/lib/booking/blackoutCleanup";
 
 export class ScheduleRepository {
   /**
@@ -93,6 +97,25 @@ export class ScheduleRepository {
     })
       .sort({ start: 1 })
       .lean();
+  }
+
+  /**
+   * Find blackout blocks that have not fully ended.
+   */
+  static async findActiveBlocks(now: Date, futureLimit?: Date) {
+    await connectDb();
+    return CalendarBlock.find(activeBlackoutFindFilter(now, futureLimit))
+      .sort({ start: 1 })
+      .lean();
+  }
+
+  /**
+   * Delete blackout blocks that have fully ended. Does not touch bookings,
+   * weekly hours, date overrides, or blocks that are still current/future.
+   */
+  static async deletePastBlocks(now: Date) {
+    await connectDb();
+    return CalendarBlock.deleteMany(pastBlackoutDeleteFilter(now));
   }
 
   /**
