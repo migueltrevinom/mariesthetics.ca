@@ -3,6 +3,44 @@ import { ServiceImageRepository } from "../repositories/serviceImage.repository"
 import { uploadToDigitalOceanSpaces } from "@/lib/storage/doSpaces";
 import mongoose from "mongoose";
 
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "image/gif",
+]);
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+
+function matchesImageMagicBytes(buf: Buffer, mimeType: string): boolean {
+  if (buf.length < 12) return false;
+  if (mimeType === "image/jpeg") {
+    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  }
+  if (mimeType === "image/png") {
+    return (
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47
+    );
+  }
+  if (mimeType === "image/gif") {
+    return buf.subarray(0, 4).toString("ascii") === "GIF8";
+  }
+  if (mimeType === "image/webp") {
+    return (
+      buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buf.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+  if (mimeType === "image/avif") {
+    return buf.subarray(4, 8).toString("ascii") === "ftyp";
+  }
+  return false;
+}
+
 export async function handleUploadImage(req: Request): Promise<NextResponse> {
   try {
     const formData = await req.formData();
@@ -16,15 +54,39 @@ export async function handleUploadImage(req: Request): Promise<NextResponse> {
       return NextResponse.json({ error: "No image file provided." }, { status: 400 });
     }
 
-    // Convert file content to Buffer
+    const mimeType = (file.type || "").toLowerCase().trim();
+    if (!ALLOWED_IMAGE_MIME_TYPES.has(mimeType)) {
+      return NextResponse.json(
+        { error: "Only JPEG, PNG, WebP, AVIF, and GIF images are allowed." },
+        { status: 400 },
+      );
+    }
+
+    if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json(
+        { error: "Image size must be between 1 byte and 10 MB." },
+        { status: 400 },
+      );
+    }
+
+    // Convert file content to Buffer and verify file signature
     const arrayBuffer = await file.arrayBuffer();
     const fileBuffer = Buffer.from(arrayBuffer);
+    if (fileBuffer.length > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ error: "Image exceeds 10 MB limit." }, { status: 400 });
+    }
+    if (!matchesImageMagicBytes(fileBuffer, mimeType)) {
+      return NextResponse.json(
+        { error: "Uploaded file contents do not match the declared image format." },
+        { status: 400 },
+      );
+    }
 
     // Upload to DigitalOcean Spaces
     const { url, key } = await uploadToDigitalOceanSpaces(
       fileBuffer,
       file.name,
-      file.type,
+      mimeType,
       type === "profile" ? "profiles" : "services"
     );
 
@@ -46,8 +108,8 @@ export async function handleUploadImage(req: Request): Promise<NextResponse> {
       type: type as "service" | "pre" | "post",
       isPrivate,
       filename: file.name,
-      mimeType: file.type,
-      size: file.size,
+      mimeType,
+      size: fileBuffer.length,
     });
 
     return NextResponse.json({ serviceImage }, { status: 201 });

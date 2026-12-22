@@ -40,12 +40,9 @@ async function handleGetInvoice(_req: Request, session: SessionPayload, { params
 		// Fetch client
 		const client = await Client.findById(clientId).lean();
 
-		// Handle Studio Charge without booking
+		// Handle Studio Charge without booking — authorize strictly by verified session email
 		if (studioCharge && !booking) {
-			if (
-				studioCharge.clientEmail.toLowerCase() !== clientEmail &&
-				(!client || studioCharge.clientName.toLowerCase() !== client.name.toLowerCase())
-			) {
+			if (!studioCharge.clientEmail || studioCharge.clientEmail.toLowerCase().trim() !== clientEmail) {
 				return NextResponse.json({ error: "Access denied" }, { status: 403 });
 			}
 

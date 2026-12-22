@@ -1,21 +1,37 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { redirectPathForSlug } from "@/lib/blog/prune";
 import { verifyStudioChargeToken } from "@/lib/payments/studioChargeToken";
+import { COOKIE_NAME, verifySession } from "@/lib/auth/jwt";
 
-// Pay screen: without a valid pay-link JWT, answer 401 with no charge data.
+// Request boundary:
+// 1. Pruned blog 301 redirects
+// 2. /admin/* gate (excluding /admin/login): require manager session before RSC DB queries run
+// 3. /pay gate: require valid pay-link JWT or return 401 with no charge data
 export async function proxy(req: NextRequest) {
-  if (req.nextUrl.pathname.startsWith("/blog/")) {
-    const destination = redirectPathForSlug(req.nextUrl.pathname.slice("/blog/".length));
+  const { pathname } = req.nextUrl;
+
+  if (pathname.startsWith("/blog/")) {
+    const destination = redirectPathForSlug(pathname.slice("/blog/".length));
     if (destination) {
       return NextResponse.redirect(new URL(destination + req.nextUrl.search, req.url), 301);
     }
   }
-  if (req.nextUrl.pathname !== "/pay") {
+
+  if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
+    const token = req.cookies.get(COOKIE_NAME)?.value;
+    const session = token ? await verifySession(token) : null;
+    if (!session || session.role !== "manager") {
+      return NextResponse.redirect(new URL("/admin/login", req.url));
+    }
+  }
+
+  if (pathname !== "/pay") {
     // Lets the root layout set <html lang/dir> from the page's content language.
     const headers = new Headers(req.headers);
-    headers.set("x-pathname", req.nextUrl.pathname);
+    headers.set("x-pathname", pathname);
     return NextResponse.next({ request: { headers } });
   }
+
   const chargeId = await verifyStudioChargeToken(req.nextUrl.searchParams.get("t"));
   if (!chargeId) {
     return new NextResponse(

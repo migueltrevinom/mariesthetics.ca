@@ -1,3 +1,5 @@
+import { sanitizeBlogHtml } from "@/lib/blog/sanitizeHtml";
+
 function looksLikeHtml(content: string): boolean {
   return /<[a-z][\s\S]*>/i.test(content);
 }
@@ -43,7 +45,7 @@ export function BlogPostBody({ content }: { content: string }) {
     return (
       <div
         className="blog-prose"
-        dangerouslySetInnerHTML={{ __html: content }}
+        dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(content) }}
       />
     );
   }

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { addMinutes } from "date-fns";
 import { connectDb } from "@/lib/db/connect";
@@ -10,21 +11,61 @@ import type { OtpChannel } from "./providers/types";
 
 export type OtpPurpose = "client_login" | "manager_login" | "link_account";
 
-function generateCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+export const OTP_COOLDOWN_MS = 45 * 1000; // 45 seconds between codes
+export const OTP_WINDOW_MS = 15 * 60 * 1000; // 15-minute sliding window
+export const OTP_MAX_PER_WINDOW = 5;
+
+export function generateOtpCode(): string {
+  return String(crypto.randomInt(100_000, 1_000_000));
 }
 
 function getProvider(channel: OtpChannel) {
   return channel === "sms" ? smsOtpProvider : emailOtpProvider;
 }
 
+export async function checkOtpRequestRateLimit(target: string, purpose: OtpPurpose) {
+  const now = new Date();
+  const cooldownSince = new Date(now.getTime() - OTP_COOLDOWN_MS);
+  const windowSince = new Date(now.getTime() - OTP_WINDOW_MS);
+
+  const [recent, windowCount] = await Promise.all([
+    Otp.findOne({ target, purpose, createdAt: { $gte: cooldownSince } })
+      .select("createdAt")
+      .lean(),
+    Otp.countDocuments({ target, purpose, createdAt: { $gte: windowSince } }),
+  ]);
+
+  if (recent) {
+    return {
+      allowed: false as const,
+      error: "Please wait a moment before requesting another verification code.",
+    };
+  }
+  if (windowCount >= OTP_MAX_PER_WINDOW) {
+    return {
+      allowed: false as const,
+      error: "Too many verification code requests. Please try again in 15 minutes.",
+    };
+  }
+  return { allowed: true as const };
+}
+
 /**
  * Request an OTP for a client.
- * Stores the encrypted OTP code directly on the Client document with a strict 10-minute expiry.
+ * Stores the encrypted OTP code in the Otp collection with a strict 10-minute expiry.
  */
 export async function requestClientOtp(email: string) {
   await connectDb();
   const normalizedEmail = email.trim().toLowerCase();
+
+  const rateLimit = await checkOtpRequestRateLimit(normalizedEmail, "client_login");
+  if (!rateLimit.allowed) {
+    return {
+      ok: false as const,
+      status: 429,
+      error: rateLimit.error,
+    };
+  }
 
   // 1. Locate client in Client collection
   let client = await Client.findOne({ email: normalizedEmail });
@@ -45,12 +86,12 @@ export async function requestClientOtp(email: string) {
     };
   }
 
-  // 3. Generate 6-digit code and bcrypt hash
-  const code = generateCode();
+  // 3. Generate cryptographically random 6-digit code and bcrypt hash
+  const code = generateOtpCode();
   const codeHash = await bcrypt.hash(code, 10);
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
-  // 4. Store encrypted OTP in Otp collection
+  // 4. Invalidate prior unconsumed codes and store new encrypted OTP
   await Otp.updateMany(
     { target: normalizedEmail, purpose: "client_login", consumedAt: null },
     { $set: { consumedAt: new Date() } }
@@ -92,6 +133,7 @@ export async function requestClientOtp(email: string) {
 
 /**
  * Verify client OTP against the encrypted codeHash stored in Otp collection or Client model.
+ * Uses atomic attempt increments to prevent concurrent brute-force races.
  */
 export async function verifyClientOtp(email: string, code: string) {
   await connectDb();
@@ -99,7 +141,7 @@ export async function verifyClientOtp(email: string, code: string) {
   const client = await Client.findOne({ email: normalizedEmail });
 
   if (!client) {
-    return { ok: false as const, status: 404, error: "Client not found" };
+    return { ok: false as const, status: 400, error: "Invalid or expired verification code." };
   }
 
   // 1. Check Otp collection
@@ -118,7 +160,13 @@ export async function verifyClientOtp(email: string, code: string) {
       };
     }
 
-    if (otpRecord.attempts >= 5) {
+    // Atomically reserve an attempt slot before checking the hash
+    const claimed = await Otp.findOneAndUpdate(
+      { _id: otpRecord._id, consumedAt: null, attempts: { $lt: 5 } },
+      { $inc: { attempts: 1 } },
+      { returnDocument: "after" }
+    );
+    if (!claimed) {
       return {
         ok: false as const,
         status: 400,
@@ -126,10 +174,8 @@ export async function verifyClientOtp(email: string, code: string) {
       };
     }
 
-    const match = await bcrypt.compare(code.trim(), otpRecord.codeHash);
+    const match = await bcrypt.compare(code.trim(), claimed.codeHash);
     if (!match) {
-      otpRecord.attempts = (otpRecord.attempts || 0) + 1;
-      await otpRecord.save();
       return {
         ok: false as const,
         status: 400,
@@ -137,9 +183,19 @@ export async function verifyClientOtp(email: string, code: string) {
       };
     }
 
-    // Consume OTP
-    otpRecord.consumedAt = new Date();
-    await otpRecord.save();
+    // Atomically consume OTP (prevents double-use in concurrent requests)
+    const consumed = await Otp.findOneAndUpdate(
+      { _id: claimed._id, consumedAt: null },
+      { $set: { consumedAt: new Date() } },
+      { returnDocument: "after" }
+    );
+    if (!consumed) {
+      return {
+        ok: false as const,
+        status: 400,
+        error: "Verification code has already been used. Please request a new code.",
+      };
+    }
 
     // Clear client.otp if present
     if (client.otp) {
@@ -178,8 +234,10 @@ export async function verifyClientOtp(email: string, code: string) {
 
     const match = await bcrypt.compare(code.trim(), client.otp.codeHash);
     if (!match) {
-      client.otp.attempts = (client.otp.attempts || 0) + 1;
-      await client.save().catch(() => {});
+      await Client.updateOne(
+        { _id: client._id, "otp.attempts": { $lt: 5 } },
+        { $inc: { "otp.attempts": 1 } }
+      );
       return {
         ok: false as const,
         status: 400,
@@ -187,11 +245,9 @@ export async function verifyClientOtp(email: string, code: string) {
       };
     }
 
-    // Consume OTP
     client.otp = undefined;
     await client.save().catch(() => {});
 
-    // Ensure all past bookings for this email link to this clientId
     await Booking.updateMany(
       { "guest.email": normalizedEmail, $or: [{ clientId: null }, { clientId: { $exists: false } }] },
       { $set: { clientId: client._id } }
@@ -213,12 +269,24 @@ export async function requestOtp(input: {
   channel?: OtpChannel;
 }) {
   await connectDb();
+  const target = input.target.trim().toLowerCase();
+
+  const rateLimit = await checkOtpRequestRateLimit(target, input.purpose);
+  if (!rateLimit.allowed) {
+    throw new Error(rateLimit.error);
+  }
+
   const channel = input.channel ?? config.otpDefaultChannel;
   const provider = getProvider(channel);
-  const code = generateCode();
+  const code = generateOtpCode();
   const codeHash = await bcrypt.hash(code, 10);
   const expiresAt = addMinutes(new Date(), config.otpExpiryMinutes);
-  const target = input.target.trim().toLowerCase();
+
+  // Invalidate prior unconsumed codes for this target and purpose
+  await Otp.updateMany(
+    { target, purpose: input.purpose, consumedAt: null },
+    { $set: { consumedAt: new Date() } }
+  );
 
   await Otp.create({
     target,
@@ -256,19 +324,29 @@ export async function verifyOtp(input: {
     return { ok: false as const, error: "Invalid or expired code" };
   }
 
-  if (otp.attempts >= 5) {
+  const claimed = await Otp.findOneAndUpdate(
+    { _id: otp._id, consumedAt: null, attempts: { $lt: 5 } },
+    { $inc: { attempts: 1 } },
+    { returnDocument: "after" }
+  );
+
+  if (!claimed) {
     return { ok: false as const, error: "Too many attempts" };
   }
 
-  const match = await bcrypt.compare(input.code.trim(), otp.codeHash);
-  otp.attempts += 1;
-
+  const match = await bcrypt.compare(input.code.trim(), claimed.codeHash);
   if (!match) {
-    await otp.save();
     return { ok: false as const, error: "Invalid or expired code" };
   }
 
-  otp.consumedAt = new Date();
-  await otp.save();
+  const consumed = await Otp.findOneAndUpdate(
+    { _id: claimed._id, consumedAt: null },
+    { $set: { consumedAt: new Date() } },
+    { returnDocument: "after" }
+  );
+  if (!consumed) {
+    return { ok: false as const, error: "Invalid or expired code" };
+  }
+
   return { ok: true as const };
 }

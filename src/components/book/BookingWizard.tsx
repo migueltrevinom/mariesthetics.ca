@@ -74,12 +74,16 @@ export function BookingWizard({
   initialDate,
   initialTime,
   initialCouponCode,
+  initialCheckoutCancelled,
+  initialHoldToken,
 }: {
   initialServiceId?: string;
   initialServiceSlug?: string;
   initialDate?: string;
   initialTime?: string;
   initialCouponCode?: string;
+  initialCheckoutCancelled?: boolean;
+  initialHoldToken?: string;
 }) {
   const { locale, t } = useLanguage();
   const [services, setServices] = useState<Service[]>([]);
@@ -136,13 +140,52 @@ export function BookingWizard({
     fillServiceName?: string;
   } | null>(null);
   const [bookingId, setBookingId] = useState("");
+  const [bookingHoldToken, setBookingHoldToken] = useState("");
   const [holdExpiresAt, setHoldExpiresAt] = useState<string | null>(null);
   const [proofNote, setProofNote] = useState("");
+  const [proofSubmitted, setProofSubmitted] = useState(false);
+  const [availabilityRefreshKey, setAvailabilityRefreshKey] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [encourageAccount, setEncourageAccount] = useState(false);
   const [isClientLoggedIn, setIsClientLoggedIn] = useState(false);
+
+  // Release an unpaid Stripe hold immediately when the client returns from cancelled checkout.
+  useEffect(() => {
+    if (!initialCheckoutCancelled) return;
+    let active = true;
+
+    const releaseAndCleanUrl = async () => {
+      if (initialHoldToken) {
+        try {
+          await fetch("/api/bookings/release-hold", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ holdToken: initialHoldToken }),
+          });
+        } catch {
+          // Best-effort release; server-side expiry also cleans up stale holds.
+        }
+      }
+      if (!active) return;
+      setMessage(
+        "Card checkout was cancelled and your time slot has been released. You can select your time again or choose Interac e-Transfer."
+      );
+      setAvailabilityRefreshKey((k) => k + 1);
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("checkoutCancelled");
+        url.searchParams.delete("holdToken");
+        window.history.replaceState({}, "", url.pathname + url.search);
+      }
+    };
+
+    void releaseAndCleanUrl();
+    return () => {
+      active = false;
+    };
+  }, [initialCheckoutCancelled, initialHoldToken]);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -315,7 +358,7 @@ export function BookingWizard({
       })
       .catch(() => setError("Could not load availability"))
       .finally(() => setLoading(false));
-  }, [serviceId, date, step]);
+  }, [serviceId, date, step, availabilityRefreshKey]);
 
   useEffect(() => {
     if (step !== "pay" || !email || !selectedStart || !isMappedFillService(serviceId)) return;
@@ -429,6 +472,7 @@ export function BookingWizard({
       if (!res.ok) throw new Error(data.error || "Booking failed");
 
       setBookingId(data.booking._id);
+      setBookingHoldToken(data.holdToken ?? "");
       setHoldExpiresAt(data.booking.holdExpiresAt ?? null);
 
       // If fully covered by gift card or deposit is 0, instant confirmation!
@@ -449,6 +493,16 @@ export function BookingWizard({
         });
         const payData = await payRes.json();
         if (!payRes.ok) {
+          if (data.holdToken) {
+            await fetch("/api/bookings/release-hold", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ holdToken: data.holdToken }),
+            }).catch(() => {});
+          }
+          setBookingId("");
+          setBookingHoldToken("");
+          setHoldExpiresAt(null);
           setError(
             `Deposit Payment Issue: ${payData.error || "Please check your payment details or choose Interac e-Transfer below."}`
           );
@@ -464,12 +518,14 @@ export function BookingWizard({
           setEncourageAccount(true);
         }
       } else {
+        setProofSubmitted(false);
         setMessage(
           usingBundle
             ? "Your slot is held for 2 hours. Send Interac e-Transfer for the full prepaid bundle, then submit proof below."
             : "Your slot is held for 2 hours. Send Interac e-Transfer for the deposit, then submit proof below."
         );
-        setStep("pay");
+        setStep("done");
+        setEncourageAccount(true);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Booking failed");
@@ -479,16 +535,21 @@ export function BookingWizard({
   }
 
   async function submitProof() {
+    if (!proofNote.trim()) return;
     setLoading(true);
     setError("");
     try {
       const res = await fetch(`/api/bookings/${bookingId}/proof`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note: proofNote }),
+        body: JSON.stringify({
+          note: proofNote.trim(),
+          ...(bookingHoldToken ? { holdToken: bookingHoldToken } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
+      setProofSubmitted(true);
       setMessage(data.message);
       setStep("done");
       setEncourageAccount(true);
@@ -1504,15 +1565,26 @@ export function BookingWizard({
           {/* Bottom Checkout Action Strip */}
           <div className="pt-4 border-t border-[var(--border-color)] flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-[11px] text-[var(--ink-soft)] text-center sm:text-left">
-              🔒 Safe & encrypted checkout ·{" "}
               {usingCredit || isFullyCovered ? (
-                <>Confirmed reservation · <strong className="text-emerald-400 font-bold">$0.00</strong> charged today.</>
+                <>🔒 Confirmed reservation · <strong className="text-emerald-400 font-bold">$0.00</strong> charged today.</>
+              ) : depositMethod === "etransfer" ? (
+                <>
+                  ⏳ Slot held for 2 hours · Send{" "}
+                  <strong className="text-[var(--ink)] font-bold">
+                    {formatCad(usingBundle ? bundleOffer?.bundlePriceCents || 0 : depositDueCents)}
+                  </strong>{" "}
+                  via Interac e-Transfer on the next step.
+                </>
               ) : usingBundle ? (
                 <>
+                  🔒 Safe & encrypted checkout ·{" "}
                   <strong className="text-[var(--ink)] font-bold">{formatCad(bundleOffer?.bundlePriceCents || 0)}</strong> is charged today.
                 </>
               ) : (
-                <>Only <strong className="text-[var(--ink)] font-bold">{formatCad(depositDueCents)}</strong> is charged today.</>
+                <>
+                  🔒 Safe & encrypted checkout · Only{" "}
+                  <strong className="text-[var(--ink)] font-bold">{formatCad(depositDueCents)}</strong> is charged today.
+                </>
               )}
             </p>
 
@@ -1526,10 +1598,12 @@ export function BookingWizard({
                 ? "Securing Slot..."
                 : usingCredit
                 ? `${t("bookingWizard.prepaidFill.redeemConfirm")} →`
-                : usingBundle
-                ? `${t("bookingWizard.prepaidFill.payFull")} (${formatCad(bundleOffer?.bundlePriceCents || 0)}) →`
                 : isFullyCovered
                 ? "Confirm Appointment (Fully Covered) →"
+                : depositMethod === "etransfer"
+                ? `Hold Slot & View e-Transfer Instructions (${formatCad(usingBundle ? bundleOffer?.bundlePriceCents || 0 : depositDueCents)}) →`
+                : usingBundle
+                ? `${t("bookingWizard.prepaidFill.payFull")} (${formatCad(bundleOffer?.bundlePriceCents || 0)}) →`
                 : `Pay Deposit & Confirm (${formatCad(depositDueCents)}) →`}
             </button>
           </div>
@@ -1544,7 +1618,9 @@ export function BookingWizard({
           </div>
           <div className="space-y-2">
             <h2 className="font-[family-name:var(--font-display)] text-3xl text-[var(--ink)]">
-              Appointment Reserved!
+              {depositMethod === "etransfer" && holdExpiresAt && !proofSubmitted
+                ? "Slot Held — Send Interac e-Transfer"
+                : "Appointment Reserved!"}
             </h2>
             <p className="text-sm text-[var(--ink-soft)] max-w-md mx-auto">
               {message}
@@ -1555,29 +1631,40 @@ export function BookingWizard({
             <div className="p-4 border border-[#c8a86b]/30 bg-[#c8a86b]/10 rounded-2xl text-xs space-y-2 text-left">
               <p className="font-semibold text-[#c8a86b]">e-Transfer Instructions:</p>
               <p className="text-[var(--ink-soft)]">
-                {usingBundle ? t("bookingWizard.prepaidFill.etransferBundle") : "Send deposit to"}{" "}
-                <strong className="text-[var(--ink)]">mari@mariesthetics.ca</strong>.
+                {usingBundle ? t("bookingWizard.prepaidFill.etransferBundle") : "Send"}{" "}
+                <strong className="text-[var(--ink)]">
+                  {formatCad(usingBundle ? bundleOffer?.bundlePriceCents || 0 : depositDueCents)} CAD
+                </strong>{" "}
+                to <strong className="text-[var(--ink)]">mari@mariesthetics.ca</strong>.
               </p>
               <p className="text-[var(--ink-soft)]">
                 Hold expires at: {format(parseISO(holdExpiresAt), "PPP · p")}
               </p>
-              
-              <div className="pt-2 flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Enter e-Transfer Reference / Proof Note"
-                  className="flex-1 border border-[var(--border-color)] bg-[var(--background)] px-3 py-2 rounded-xl text-xs"
-                  value={proofNote}
-                  onChange={(e) => setProofNote(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={submitProof}
-                  className="btn-primary text-xs !py-2 !px-4"
-                >
-                  Submit Proof
-                </button>
-              </div>
+
+              {proofSubmitted ? (
+                <div className="pt-2 border-t border-[#c8a86b]/20 text-emerald-500 font-semibold flex items-center gap-2">
+                  <span>✓</span>
+                  <span>Transfer proof received. We will verify your e-Transfer and confirm your appointment shortly.</span>
+                </div>
+              ) : (
+                <div className="pt-2 flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    placeholder="Enter e-Transfer Reference / Proof Note"
+                    className="flex-1 border border-[var(--border-color)] bg-[var(--background)] px-3 py-2 rounded-xl text-xs"
+                    value={proofNote}
+                    onChange={(e) => setProofNote(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    disabled={loading || !proofNote.trim()}
+                    onClick={submitProof}
+                    className="btn-primary text-xs !py-2 !px-4 disabled:opacity-40 cursor-pointer"
+                  >
+                    {loading ? "Submitting..." : "Submit Proof"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

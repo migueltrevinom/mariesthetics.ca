@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { createEdmontonDate } from "@/lib/timezone";
+import { filterActiveBlackoutBlocks } from "@/lib/booking/blackoutCleanup";
 
 export interface TimeShift {
   openTime: string;
@@ -96,7 +97,7 @@ export function ScheduleManager() {
         setDateOverrides(normalizedOverrides);
       }
       if (data.blocks) {
-        setBlackoutBlocks(data.blocks);
+        setBlackoutBlocks(filterActiveBlackoutBlocks(data.blocks));
       }
     } catch (err: any) {
       setError(err.message || "Failed to load schedule");

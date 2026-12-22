@@ -3,7 +3,8 @@ import { format } from "date-fns";
 import { z } from "zod";
 import { connectDb } from "@/lib/db/connect";
 import { Booking, Service } from "@/lib/db/models";
-import { AuthError, requireManager } from "@/lib/auth/jwt";
+import { AuthError, getSession, requireManager } from "@/lib/auth/jwt";
+import { isBookingOwnerOrManager } from "@/lib/booking/bookingActionToken";
 import { assertSlotFree } from "@/lib/booking/availability";
 import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/notifications";
 import { sendSms, isTwilioConfigured } from "@/lib/sms/twilio";
@@ -23,11 +24,18 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { id } = await params;
     await connectDb();
     const booking = await Booking.findById(id).populate("serviceId");
     if (!booking) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    if (!isBookingOwnerOrManager(booking, session)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     return NextResponse.json({ booking });
   } catch (err) {
