@@ -4,3 +4,7 @@
  */
 
 export { runAppointmentRemindersJob, type ScheduledJobResult } from "./remindersJob";
+export {
+  prunePastBlackoutBlocks,
+  type PruneBlackoutBlocksResult,
+} from "./pruneBlackoutBlocksJob";

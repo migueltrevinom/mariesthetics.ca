@@ -1,14 +1,25 @@
 import { ScheduleRepository } from "../repositories/schedule.repository";
 import { WeeklyHourSetting, DateOverrideSetting, TimeShift } from "@/lib/db/models";
 import { createEdmontonDate, getEdmontonDateParts } from "@/lib/timezone";
+import { filterActiveBlackoutBlocks } from "@/lib/booking/blackoutCleanup";
 
 export async function getScheduleConfig() {
   const schedule = await ScheduleRepository.getSchedule();
   const now = new Date();
-  // Fetch blackout blocks starting from 30 days ago to 90 days in future
-  const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const to = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
-  const blocks = await ScheduleRepository.findBlocksInRange(from, to);
+
+  // Drop fully ended blocks as soon as the admin loads the list, so cleanup
+  // does not wait for the weekly cron. Failures must not hide the schedule.
+  try {
+    await ScheduleRepository.deletePastBlocks(now);
+  } catch (err) {
+    console.error("[Schedule] Failed to prune past blackout blocks:", err);
+  }
+
+  const futureLimit = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+  const blocks = filterActiveBlackoutBlocks(
+    await ScheduleRepository.findActiveBlocks(now, futureLimit),
+    now
+  );
   return { schedule, blocks };
 }
 
