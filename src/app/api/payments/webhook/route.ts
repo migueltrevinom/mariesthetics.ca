@@ -9,6 +9,12 @@ import { notifyAdminsOfBooking, notifyClientOfBooking } from "@/lib/mailgun/noti
 import { markStudioChargePaid } from "@/lib/payments/studioCharge";
 import { syncPrepaidFillWithBookingStatus } from "@/lib/booking/prepaidFill";
 import { releaseHeldBooking } from "@/lib/booking/holds";
+import {
+  parseUnverifiedStripeWebhookPayload,
+  resolveThinEventNotification,
+  verifyStripeWebhookPayload,
+  type VerifiedStripeWebhook,
+} from "@/lib/payments/stripeWebhook";
 
 async function applySucceededPayment(meta: {
   bookingId?: string;
@@ -22,9 +28,12 @@ async function applySucceededPayment(meta: {
   const booking = await Booking.findById(meta.bookingId);
   if (!payment || !booking) return;
 
-  payment.status = "succeeded";
-  payment.confirmedAt = new Date();
-  await payment.save();
+  const alreadySucceeded = payment.status === "succeeded";
+  if (!alreadySucceeded) {
+    payment.status = "succeeded";
+    payment.confirmedAt = new Date();
+    await payment.save();
+  }
 
   const summary = booking.paymentSummary ?? {
     totalCents: 0,
@@ -74,7 +83,7 @@ async function applySucceededPayment(meta: {
           ? "payment_paid"
           : null;
 
-  if (eventType) {
+  if (eventType && !alreadySucceeded) {
     void notifyAdminsOfBooking({
       bookingId: String(booking._id),
       eventType,
@@ -82,7 +91,7 @@ async function applySucceededPayment(meta: {
     });
     void notifyClientOfBooking({
       bookingId: String(booking._id),
-      kind: meta.kind as any,
+      kind: meta.kind as "deposit" | "balance" | "tip" | "custom" | undefined,
       chargeCents: payment.amountCents,
     });
   }
@@ -93,7 +102,7 @@ export async function POST(req: Request) {
   const signature = req.headers.get("stripe-signature");
   const body = await req.text();
 
-  let event: Stripe.Event;
+  let verified: VerifiedStripeWebhook;
 
   try {
     if (!config.stripeWebhookSecret) {
@@ -102,16 +111,17 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Webhook verification not configured" }, { status: 503 });
       }
       // Local dev fallback only: parse JSON without verification
-      event = JSON.parse(body) as Stripe.Event;
+      verified = parseUnverifiedStripeWebhookPayload(body);
     } else {
       if (!signature) {
         return NextResponse.json({ error: "Missing signature" }, { status: 400 });
       }
-      event = stripe.webhooks.constructEvent(
+      verified = verifyStripeWebhookPayload({
+        stripe,
         body,
         signature,
-        config.stripeWebhookSecret,
-      );
+        secret: config.stripeWebhookSecret,
+      });
     }
   } catch (err) {
     console.error(err);
@@ -119,9 +129,29 @@ export async function POST(req: Request) {
   }
 
   try {
-    switch (event.type) {
+    let eventType: string;
+    let eventObject: Stripe.PaymentIntent | Stripe.Checkout.Session | Stripe.Event.Data.Object;
+
+    if (verified.kind === "thin") {
+      const resolved = await resolveThinEventNotification(stripe, verified.notification);
+      if (resolved.action !== "handle") {
+        if (resolved.action === "unavailable") {
+          console.warn(
+            `[Stripe Webhook]: ignoring thin event ${verified.notification.id} (${verified.notification.type}): ${resolved.reason}`,
+          );
+        }
+        return NextResponse.json({ received: true });
+      }
+      eventType = resolved.type;
+      eventObject = resolved.object;
+    } else {
+      eventType = verified.event.type;
+      eventObject = verified.event.data.object;
+    }
+
+    switch (eventType) {
       case "payment_intent.succeeded": {
-        const intent = event.data.object as Stripe.PaymentIntent;
+        const intent = eventObject as Stripe.PaymentIntent;
         await applySucceededPayment({
           bookingId: intent.metadata?.bookingId,
           paymentId: intent.metadata?.paymentId,
@@ -137,7 +167,7 @@ export async function POST(req: Request) {
         break;
       }
       case "checkout.session.completed": {
-        const session = event.data.object as Stripe.Checkout.Session;
+        const session = eventObject as Stripe.Checkout.Session;
         if (session.metadata?.kind === "studio_charge" && session.metadata.studioChargeId) {
           await markStudioChargePaid(session.metadata.studioChargeId, session.id);
           break;
@@ -172,7 +202,7 @@ export async function POST(req: Request) {
         break;
       }
       case "checkout.session.expired": {
-        const session = event.data.object as Stripe.Checkout.Session;
+        const session = eventObject as Stripe.Checkout.Session;
         if (session.metadata?.bookingId && session.metadata?.kind === "deposit") {
           await releaseHeldBooking(session.metadata.bookingId);
         }
